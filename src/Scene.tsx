@@ -22,6 +22,8 @@ import {
   ArrowUp,
   ArrowDown,
 } from 'lucide-react'
+import { baked, harness, releaseMeshes } from './cables'
+import type { Lead } from './circuit'
 import { aircraft, type Item } from './model'
 import { byId, parts } from './parts'
 const all = aircraft(),
@@ -108,6 +110,22 @@ export function initScene() {
   r.shadowMap.enabled = true
   r.shadowMap.type = T.PCFShadowMap
 }
+export function studio() {
+  return { renderer, environment: scene.environment }
+}
+export function copyModel(id: string) {
+  const source = models[id],
+    node = source.node.clone()
+  node.position.copy(source.at)
+  node.rotation.set(0, 0, 0)
+  node.visible = true
+  node.children.forEach((c, i) => {
+    const m = c as T.Mesh
+    m.material = matBackup.get(source.node.children[i] as T.Mesh)!
+    m.castShadow = true
+  })
+  return node
+}
 export function Thumb({ id }: { id: string }) {
   return thumbs[id] ? <img alt="" draggable={false} src={thumbs[id]} /> : <Box />
 }
@@ -119,6 +137,8 @@ export type ViewProps = {
   onPlace?: (id: string, from?: string) => void
   spinning?: number
   pose?: number
+  wires?: Lead[]
+  dragId?: string
 }
 const presets: Record<string, T.Vector3> = {
   home,
@@ -149,6 +169,8 @@ export function Scene(props: ViewProps) {
     if (!r) return
     const canvas = r.domElement
     el.prepend(canvas)
+    const loom = new T.Group()
+    machine.add(loom)
     const controls = new OrbitControls(camera, canvas)
     controls.enableDamping = true
     controls.dampingFactor = 0.17
@@ -239,13 +261,21 @@ export function Scene(props: ViewProps) {
           : mode === 'single'
             ? item === single
             : !state.current.hidden.includes(item.part)
+        if (state.current.wires && baked(item.id)) item.node.visible = false
         item.node.position.copy(item.at).addScaledVector(item.offset, curSpread)
-        item.node.rotation.y = 0
+        item.node.rotation.set(0, 0, 0)
         for (const mesh of item.node.children as T.Mesh[]) {
           mesh.material = isGhost ? ghost : matBackup.get(mesh)!
           mesh.castShadow = !isGhost
         }
       }
+      if (state.current.wires)
+        harness(
+          loom,
+          Object.fromEntries(all.filter((t) => t.node.visible).map((t) => [t.id, t.node])),
+          state.current.wires,
+          true,
+        )
       plane.visible = mode === 'whole' && pose === undefined
       if (reset || (mode === 'single' && selectedPart !== part)) {
         dir = 'home'
@@ -283,6 +313,66 @@ export function Scene(props: ViewProps) {
         true,
       )[0]?.object.userData.item
     }
+    // Follow the cursor on a plane through the prospective mounting point.
+    let preview: T.Group | undefined,
+      landing = '',
+      seated: { id: string; time: number } | undefined
+    const clearDrag = () => {
+      if (preview) scene.remove(preview)
+      preview = undefined
+      landing = ''
+      root.current?.querySelector('.snap')?.classList.remove('snap')
+      dirty = true
+    }
+    const over = (e: DragEvent) => {
+      const s = state.current,
+        id = s.dragId
+      if (!s.onPlace || !id || !s.targets.length) return
+      e.preventDefault()
+      if (!preview) {
+        preview = copyModel(id)
+        scene.add(preview)
+      }
+      const box = el.getBoundingClientRect(),
+        x = e.clientX - box.left,
+        y = e.clientY - box.top
+      let best = 38
+      landing = ''
+      for (const k of s.targets) {
+        const [tx, ty] = project(models[k])
+        const d = Math.hypot(x - tx, y - ty)
+        if (d < best) {
+          landing = k
+          best = d
+        }
+      }
+      const target = models[landing || s.targets[0]]
+      const at = target.at.clone().add(target.anchor)
+      const depth = at.clone().project(camera).z
+      const world = landing
+        ? at
+        : new T.Vector3((x / w) * 2 - 1, 1 - (y / h) * 2, depth).unproject(camera)
+      preview.position
+        .copy(world.sub(models[id].anchor))
+        .addScaledVector(camera.position.clone().sub(controls.target).normalize(), landing ? 2 : 11)
+      root.current
+        ?.querySelectorAll<HTMLElement>('[data-anchor]')
+        .forEach((b) => b.classList.toggle('snap', b.dataset.anchor === landing))
+      dirty = true
+    }
+    const drop = (e: DragEvent) => {
+      if (!state.current.onPlace || !preview) return
+      e.preventDefault()
+      state.current.onPlace(landing || '', e.dataTransfer?.getData('text/plain'))
+      clearDrag()
+    }
+    api.current.seat = (id: string) => {
+      seated = { id, time: performance.now() }
+    }
+    const outer = root.current!
+    outer.addEventListener('dragover', over)
+    outer.addEventListener('drop', drop)
+    window.addEventListener('dragend', clearDrag)
     let px = 0,
       py = 0
     const down = (e: PointerEvent) => {
@@ -327,6 +417,23 @@ export function Scene(props: ViewProps) {
       if (spinning !== undefined && spinning >= 0) {
         models['motor' + spinning].node.rotation.y += spinning < 2 ? 0.11 : -0.11
         dirty = true
+      }
+      if (seated) {
+        const p = Math.min(1, (performance.now() - seated.time) / 320)
+        const item = models[seated.id]
+        const screw = /^(m\ds|nut|lock|stud|low|hub|camS)/.test(item.id)
+        const direction = /^(low|hub|motor|prop)/.test(item.id) ? -1 : 1
+        item.node.position.copy(item.at)
+        const lift = (1 - p) ** 2 * (screw ? 6 : 14)
+        if (item.id.startsWith('camS')) {
+          item.node.position.z -= lift
+          item.node.rotation.z = -2 * Math.PI * (1 - p)
+        } else {
+          item.node.position.y += direction * lift
+          if (screw) item.node.rotation.y = -Math.PI * 2 * (1 - p)
+        }
+        dirty = true
+        if (p >= 1) seated = undefined
       }
       if (!dirty || !w || !h) return
       dirty = false
@@ -380,10 +487,23 @@ export function Scene(props: ViewProps) {
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointerup', up)
       canvas.removeEventListener('pointermove', hover)
+      outer.removeEventListener('dragover', over)
+      outer.removeEventListener('drop', drop)
+      window.removeEventListener('dragend', clearDrag)
+      clearDrag()
+      if (seated) models[seated.id].node.rotation.set(0, 0, 0)
+      releaseMeshes(loom)
+      machine.remove(loom)
       canvas.remove()
     }
   }, [])
   const targetKey = targets.join('|')
+  const lastTarget = useRef(targets[0])
+  useEffect(() => {
+    const prev = lastTarget.current
+    if (prev && installed?.includes(prev)) api.current.seat?.(prev)
+    lastTarget.current = targets[0]
+  }, [targetKey])
   useEffect(() => {
     api.current.show?.(true)
   }, [mode, props.pose])
@@ -512,11 +632,6 @@ export function Scene(props: ViewProps) {
             data-anchor={id}
             className={'socket ' + (i === 0 ? 'first' : '')}
             onClick={() => onPlace?.(id)}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault()
-              onPlace?.(id, e.dataTransfer.getData('text/plain'))
-            }}
           >
             {targets.length === 1 ? <Plus size={16} /> : i + 1}
           </button>

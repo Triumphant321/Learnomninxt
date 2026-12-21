@@ -373,14 +373,21 @@ export function aircraft() {
   cyl(rubber, 0, 0, 0, 6.7, 21, 32, 0).rotateZ(PI / 2)
   for (const i of both) {
     cyl(silver, i * 10.5, 0, 0, 6.2, 1, 24).rotateZ(PI / 2)
-    wire(silver, 0.69, [i * 10, 0, 0], [i * 11, 0, 5], [i * 6, 0.5, 12])
+    wire(silver, 0.69, [i * 10, 0, 0], [i * 11, 0, 5])
   }
   cyl(white, -7.9, 0, 0, 6.77, 3.3, 32).rotateZ(PI / 2)
+  start('capLegs', 'loom', [0, 9, -39], [56, 13, -36])
+  for (const i of both) wire(silver, 0.69, [i * 11, 0, 5], [i * 6, 0.5, 12])
   start('fc', 'fc', [0, 19, -10], [-77, 53, -22])
   pcb(32, 27, black)
   box(deep, 0, 1.83, 0, 9, 1.9, 9, 0.25)
   paint('NXT', 0, 2.82, 0, 7, 2.6)
   socket(0, 11, 8)
+  box(white, 0, -2.6, -11, 6.6, 3.5, 4, 0.32)
+  box(deep, 0, -2.7, -12.95, 5.7, 2.3, 0.25)
+  for (let i = 0; i < 4; i++) box(gold, (i - 1.5) * 1.1, -2.65, -11, 0.44, 0.5, 5.1)
+  box(white, 1, -2.5, 10, 6, 3, 4, 0.32)
+  box(gold, 2.75, -3, 11, 0.7, 0.6, 3)
   socket(-14, 9, 4, -PI / 2)
   socket(-14, 0, 4, -PI / 2)
   socket(-14, -9, 6, -PI / 2)
@@ -421,7 +428,7 @@ export function aircraft() {
       [-23 - i, 18, -9],
       [-16, 21, -1 + i],
     )
-  start('jack', 'jack', [0, 0, 0], [0, 12, -60], [56, 29, -62])
+  start('jackTails', 'loom', [0, 0, 0], [0, 12, -60], [56, 29, -62])
   for (const i of both) {
     wire(
       i === 1 ? red : rubber,
@@ -431,14 +438,15 @@ export function aircraft() {
       [47 + i * 3, 22, -38],
       [56 + i * 3, 29, -58],
     )
-    cyl(gold, 56 + 3 * i, 29, -70, 2.4, 6, 24, PI / 2)
   }
+  start('jack', 'jack', [0, 0, 0], [0, 12, -60], [56, 29, -62])
+  for (const i of both) cyl(gold, 56 + 3 * i, 29, -70, 2.4, 6, 24, PI / 2)
   box(orange, 56, 29, -62, 15, 10, 13, 1)
   box(black, 56, 29, -56, 15, 10, 5, 1)
   start('bec', 'bec', [-32, 10, 20], [-65, 47, 0])
   box(blue, 0, 0, 0, 14, 2, 26, 0.6)
   box(black, 0, 4, 0, 11, 7, 11, 1)
-  for (let i of both) box(gold, 0, 1.6, 11 * i, 10, 1, 2)
+  for (let i of both) for (const k of both) box(gold, k * 3, 1.6, 11 * i, 4, 1, 2)
   start('power', 'loom', [0, 0, 0], [-22, 16, 0], [-35, 12, 12])
   for (const i of both) {
     wire(i > 0 ? red : rubber, 1.12, [i * 6, 9, -27], [-30 + i * 2, 10, -19], [-32 + i * 2, 11, 9])
@@ -446,6 +454,9 @@ export function aircraft() {
   }
   start('computer', 'computer', [0, 11, 48], [-32, 44, 27])
   pcb(56, 59, green)
+  box(black, 15, 2, -27, 10, 2.4, 4, 0.3)
+  for (const x of [12, 15, 18]) box(gold, x, 3, -27, 1.2, 1.4, 2)
+  for (const z of [1, 4]) box(gold, -26, 2, z, 3, 3, 2)
   box(black, 0, 3, 0, 47, 4, 47, 1)
   box(green, 0, 5.5, 0, 48, 1, 45)
   for (let i of both) {
@@ -570,6 +581,7 @@ export function aircraft() {
     )
   box(orange, 56, -24, -33, 15, 13, 10, 1.1)
   box(black, 56, -17, -33, 15, 4, 10, 0.6)
+  for (const i of both) cyl(gold, 56 + 3 * i, -30.5, -33, 1.75, 1.6)
   for (let i of both) {
     start(i === 1 ? 'strap1' : 'strap0', 'strap', [0, 58, -43 + 21 * i], [0, 121, -42 + 11 * i])
     box(rubber, 0, 18.9, 0, 53, 2.5, 13, 1)
