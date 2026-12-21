@@ -1,6 +1,10 @@
 # OmniNxt Stereo 研习台
 
-双击上一级的 [OmniNxt Stereo.html](../OmniNxt%20Stereo.html)。推荐使用支持 WebGL 2 的新版 Chrome 或 Edge。界面、课程和三维模型全部内置，查看外部参考资料才需要联网。第一次加载会生成模型缩略图。
+**[获取离线版 OmniNxt Stereo.html](release/OmniNxt%20Stereo.html)**　v0.1.0
+
+在 GitHub 文件页点击右上角的 **Download raw file** 下载，然后双击 HTML 文件。也可以通过 **Code → Download ZIP** 下载整个仓库，解压后打开 `release/OmniNxt Stereo.html`。
+
+推荐使用支持 WebGL 2 的新版 Chrome 或 Edge。界面、课程和三维模型全部内置，查看外部参考资料才需要联网。第一次加载会生成模型缩略图。
 
 ![研习台全貌](docs/gallery.png)
 
