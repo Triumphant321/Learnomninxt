@@ -1,0 +1,93 @@
+// Run against the release artifact in an isolated, offline test context.
+import { chromium,expect } from '@playwright/test'
+import {course,total} from '../src/course.ts'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {mkdirSync} from 'node:fs'
+const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+const page=await browser.newPage({viewport:{width:1440,height:900},offline:true})
+page.setDefaultTimeout(9000)
+const errors=[]
+page.on('pageerror',err=>{console.error(err);errors.push(err.message)})
+mkdirSync('test-results',{recursive:true})
+const shot=async name=>page.screenshot({path:'test-results/'+name+'.png'})
+const loc=s=>page.locator(s)
+const click=(name,where=page)=>where.getByRole('button',{name,exact:true}).click()
+const match=(regex,where=page)=>where.getByRole('button',{name:regex}).click()
+const next=()=>loc('.trainRight .primary').click()
+const alert=async()=>{await expect(loc('.warning')).toBeVisible();await loc('.warning').click()}
+const wait=async selector=>expect(loc(selector)).toBeVisible()
+const samples={zero:['V⎓','BAT−','BAT+',/已无残压/],line:['通断','XT60 +','BAT+',/同一路径/],short:['通断','BAT−','BAT+',/停工/],open:['通断','BAT−','BAT+',/未见/],rail:['V⎓','GND','RC 5V',/与示例/],bec:['V⎓','OUT−','OUT+',/正向约/],pack:['V⎓','电池 −','电池 +',/记录实测值/]}
+try{
+ await page.goto(pathToFileURL(resolve('../OmniNxt Stereo.html')).href)
+ await wait('.scene canvas')
+ await wait('.tag.sel')
+ await shot('gallery')
+ await click('飞行控制器',loc('.left'));await click('单件');await shot('single')
+ await click('爆炸图');await expect(loc('.slider')).toBeVisible()
+ await page.waitForTimeout(1800);await shot('explode')
+ await click('学习手册');await click('物料核对')
+ await page.getByLabel('飞行控制器实测').fill('test-board')
+ await click('部件图鉴');await click('开始装配')
+ for (const [i,s] of course.entries()){
+  console.log(i+1,s.title)
+  await expect(loc('.instruction h2')).toHaveText(s.title)
+  await expect(loc('.trainRight .primary')).toBeDisabled()
+  if(s.kind==='check'){
+   if(i===0){await click(s.checks[0][2]);await alert()}
+   for(const [,answer] of s.checks)await click(answer)
+  }else if(s.kind==='place'){
+   if(i===5){await shot('bolt');await click(s.choices[1]);await click('安装位 1');await alert()}
+   if(i===2){await loc('.tray').getByText(s.choices[0],{exact:true}).dragTo(loc('.socket'));await expect(loc('.trainRight .primary')).toBeEnabled();await click('撤销')}
+   await click(s.choices[0],loc('.tray'))
+   for(let j=0;j<s.unit;j++){
+    await click('安装位 1')
+    if(i===5&&j===0){
+     await page.reload();await click('继续学习')
+     await expect(loc('.instruction .eyebrow span')).toHaveText('1 / 4')
+     await click(s.choices[0])
+    }
+   }
+  }else if(s.kind==='wire'){
+   const from=loc('.wiregrid>div').first(),to=loc('.wiregrid>div').last()
+   if(i===29){await click('GND',from);await click('VBAT',to);await alert()}
+   for(const [a,b] of s.pairs){
+    if(i===15)await from.getByText(a,{exact:true}).dragTo(to.getByText(b,{exact:true}))
+    else {await click(a,from);await click(b,to)}
+   }
+   if(i===29)await shot('wires')
+  }else if(s.kind==='meter'){
+   const [mode,a,b,choice]=samples[s.case]
+   if(s.case==='rail'){await click('10A');await alert();await click('通断');await alert()}
+   await click('VΩ');await click(mode);await click(a);await click(b)
+   if(s.case==='short')await shot('short')
+   await match(choice,loc('.meterBox'))
+  }else if(s.kind==='imu'){
+   for(const pose of ['水平正放','倒置','机头向下','机头向上','左侧朝下','右侧朝下']){await click(pose);await click('静置采样')}
+  }else if(s.kind==='radio'){
+   await click('开启模拟链路')
+   await shot('radio')
+   for(const [n,[x,y]] of [[.5,.02],[.5,.98],[.02,.98],[.98,.98],[.5,.02],[.5,.98],[.02,.5],[.98,.5]].entries()){
+    const box=await loc('.gimbal').nth(n<4?0:1).boundingBox()
+    await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5)
+    await page.mouse.down();await page.mouse.move(box.x+x*box.width,box.y+y*box.height,{steps:4});await page.mouse.up()
+    await expect(loc('.instruction .eyebrow span')).toHaveText((n+1)+' / 8')
+   }
+  }else if(s.kind==='motors'){
+   for(const [n,dir] of [[1,'CCW'],[2,'CCW'],[3,'CCW'],[3,'CW'],[4,'CW']]){
+    await click('模拟点测 M'+n);await loc('.rotor.run').click();await click('观察到 '+dir)
+    if(n===3&&dir==='CCW'){await alert();await match(/模拟断电，修正/)}
+   }
+  }else if(s.kind==='vision'){
+   for(const opt of [/USB 3 数据线接/,/检查右路/,/核对外部/])await match(opt,loc('.card'))
+  }
+  await expect(loc('.trainRight .primary')).toBeEnabled()
+  await next()
+ }
+ await wait('.graduate')
+ await expect(loc('.progress')).toContainText('100%')
+ await click('学习手册');await click('物料核对')
+ await expect(page.getByLabel('飞行控制器实测')).toHaveValue('test-board')
+ await expect(errors).toEqual([])
+ console.log('PASS',course.length,'steps',total,'actions')
+} catch(e){await shot('failure');throw e}finally{await browser.close()}

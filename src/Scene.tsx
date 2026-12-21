@@ -2,7 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {useEffect,useRef,useState} from 'react'
-import {Box,Boxes,Scan,Plus,Minus,RotateCcw,Tags,Maximize,Minimize,Move3D,Rotate3d,Mouse,MousePointer2,Focus,ArrowUp,ArrowDown} from 'lucide-react'
+import {Box,Boxes,Scan,Plus,Minus,RotateCcw,Tags,Maximize,Minimize,Move3D,Rotate3d,Mouse,MousePointer2,Focus,EyeOff,Undo2,ArrowUp,ArrowDown} from 'lucide-react'
 import {aircraft,type Item} from './model'
 import {byId,parts} from './parts'
 const all=aircraft(), vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -55,14 +55,14 @@ export function initScene(){
 }
 export function Thumb({id}:{id:string}){return thumbs[id]?<img alt="" draggable={false} src={thumbs[id]}/>:<Box/>}
 export type ViewProps={part?:string,onPick?:(p:string)=>void,installed?:string[],targets?:string[],onPlace?:(id:string,from?:string)=>void,spinning?:number,pose?:number}
-const presets:Record<string,T.Vector3>={home,top:vec(0,1,.0001),bottom:vec(0,-1,.0001),back:vec(-.5,.45,-1),side:vec(1,.18,.1)}
+const presets:Record<string,T.Vector3>={home,top:vec(0,1,-.0001),bottom:vec(0,-1,.0001),back:vec(-.5,.45,-1),side:vec(1,.18,.1)}
 export function Scene(props:ViewProps){
  const {part='cam',installed,targets=[],onPlace}=props
  const build=!!installed
  const ref=useRef<HTMLDivElement>(null),root=useRef<HTMLDivElement>(null),api=useRef<any>({})
- const [mode,setMode]=useState('whole'),[labels,setLabels]=useState(true),[spread,setSpread]=useState(80),[full,setFull]=useState(false)
- const state=useRef({...props,mode,spread,part,targets})
- state.current={...props,mode,spread,part,targets}
+ const [mode,setMode]=useState('whole'),[labels,setLabels]=useState(true),[spread,setSpread]=useState(80),[full,setFull]=useState(false),[hidden,hide]=useState<string[]>([])
+ const state=useRef({...props,mode,spread,part,targets,hidden})
+ state.current={...props,mode,spread,part,targets,hidden}
  const fullMode=()=>{setFull(f=>!f)}
  useEffect(()=>{
   const el=ref.current!,r=renderer
@@ -76,9 +76,9 @@ export function Scene(props:ViewProps){
    const {mode,part,targets}=state.current
    const t=targets.length===1?models[targets[0]]:undefined
    const focused=mode==='single'?pick(part):focus?models[focus]:undefined
-   let center=vec(0,15,0),width=288,height=225
+   let center=vec(0,7,0),width=304,height=266
    if(build){width=289;height=226}
-   if(mode==='explode'){center.y+=state.current.spread*.44;center.z+=12;width+=state.current.spread*.93;height+=state.current.spread*2.03}
+   if(mode==='explode'){center.y+=state.current.spread*.32;center.z+=6;width+=state.current.spread*.87;height+=state.current.spread*2.4}
    if(focused){
     const b=bounds(focused);center=b.center;width=b.radius*2.76;height=b.radius*2.48
    }else if(build && targets.length && !t?.id.startsWith('prop')){
@@ -107,7 +107,7 @@ export function Scene(props:ViewProps){
    if(pose!==undefined)machine.rotation.set([0,Math.PI,Math.PI/2,-Math.PI/2,0,0][pose]||0,0,[0,0,0,0,-Math.PI/2,Math.PI/2][pose]||0)
    for(const item of all){
     const isGhost=targets.includes(item.id)
-    item.node.visible=installed?(wanted.has(item.id)||isGhost):mode==='single'?item===single:true
+    item.node.visible=installed?(wanted.has(item.id)||isGhost):mode==='single'?item===single:!state.current.hidden.includes(item.part)
     item.node.position.copy(item.at).addScaledVector(item.offset,curSpread)
     item.node.rotation.y=0
     for(const mesh of item.node.children as T.Mesh[]){
@@ -191,23 +191,25 @@ export function Scene(props:ViewProps){
   return ()=>{cancelAnimationFrame(frame);resize.disconnect();controls.dispose();window.removeEventListener('keydown',esc);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointermove',hover);canvas.remove()}
  },[])
  const targetKey=targets.join('|')
- useEffect(()=>{api.current.show?.(true)},[mode,targetKey,props.pose])
- useEffect(()=>{api.current.show?.(false)},[part,labels,spread,installed,props.spinning])
- let tags:[string,number,number][]=[['battery',.23,.21],['cool',.78,.21],['guard',.16,.61],['motor0',.82,.66],['cam',.32,.79]]
- if(part==='computer')tags[1][0]='computer'
+ useEffect(()=>{api.current.show?.(true)},[mode,props.pose])
+ useEffect(()=>{api.current.show?.(false)},[part,labels,spread,installed,props.spinning,hidden,targetKey])
+ let tags:[string,number,number][]=[['battery',.235,.23],['jack',.77,.25],['guard',.135,.46],['motor2',.81,.72],['cam',.26,.77]]
+ if(part==='cool'||part==='computer')tags[2]=[part,.19,.40]
  if(!tags.some(t=>models[t[0]]?.part===part||t[0]===part))tags[1][0]=part
  if(build||!labels||mode==='single')tags=[]
- if(mode==='explode'&&tags.length)tags=[['battery',.2,.19],['cam',.8,.27],['motor0',.78,.76],['guard',.2,.8],[['battery','cam','guard','motor'].includes(part)?'fc':part,.17,.46]]
+ if(mode==='explode'&&tags.length)tags=[['battery',.24,.21],['cam',.17,.64],['motor2',.80,.68],['esc',.81,.41],[['battery','cam','motor','esc'].includes(part)?'fc':part,.16,.385]]
  const tools=[{name:'放大',icon:Plus,fn:()=>api.current.zoom?.(1.24)},{name:'缩小',icon:Minus,fn:()=>api.current.zoom?.(.81)},{name:'重置视角',icon:RotateCcw,fn:()=>api.current.view?.('home')},{name:'俯视',icon:ArrowDown,fn:()=>api.current.view?.('top')},{name:'仰视',icon:ArrowUp,fn:()=>api.current.view?.('bottom')},{name:'全屏查看',icon:full?Minimize:Maximize,fn:fullMode}]
+ tags=tags.filter(([id])=>!hidden.includes(models[id]?.part||id))
  return <div className={'scene '+(full?'fullscreen ':'')+(build?'buildview':'')} ref={root}>
  <div className="viewport" ref={ref}/>
  {!renderer&&<div className="fallback">当前浏览器未启用 WebGL 2。请用开启硬件加速的 Chrome 或 Edge 打开。仍可使用右侧操作或手册。</div>}
  {!build&&<div className="sceneHeading"><div className="tiny"><span className="live"/> 交互模型 <span>/</span> {mode==='whole'?'整机视图':mode==='explode'?'分解视图':'单件视图'}</div><h1>{mode==='single'?byId[part].name:<>OmniNxt <span>Stereo</span></>}</h1></div>}
  <div className="tools">{tools.map(t=><button key={t.name} className="icon" title={t.name} aria-label={t.name} onClick={t.fn}><t.icon size={17}/></button>)}</div>
+ {!build&&mode!=='single'&&<div className="dissect"><button title="隐藏当前部件，查看下层" disabled={hidden.includes(part)||hidden.length>=parts.length-1} onClick={()=>hide([...hidden,part])}><EyeOff size={14}/>隐藏选中</button>{hidden.length>0&&<><button onClick={()=>hide(hidden.slice(0,-1))}><Undo2 size={14}/>撤销</button><button onClick={()=>hide([])}>恢复全部 ({hidden.length})</button></>}</div>}
  <svg className="axes" viewBox="-7 -7 74 74">{['#e56d49','#32a27e','#558cca'].map((c,i)=><g key={i} stroke={c}><line x1="30" y1="30" strokeWidth="2" /><text textAnchor="middle" fontSize="10" stroke="none" fill={c}>{'XYZ'[i]}</text></g>)}<circle cx="30" cy="30" r="3" fill="#85909c"/></svg>
  <svg className="leaders">{tags.map(([id])=><g key={id} className={models[id]?.part===part||id===part?'chosen':''}><path data-line={id}/><circle data-dot={id} r="5"/></g>)}</svg>
  {tags.map(([id,x,y])=>{const k=models[id]?.part||id;return <button key={id} data-label={id} data-x={x} data-y={y} className={'tag '+(k===part?'sel':'')} onClick={()=>props.onPick?.(k)}>{byId[k].name}</button>})}
- {targets.map((id,i)=><button key={id} aria-label={'安装位 '+(i+1)} data-anchor={id} className="socket" onClick={()=>onPlace?.(id)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();onPlace?.(id,e.dataTransfer.getData('text/plain'))}}>{targets.length===1?<Plus size={16}/>:i+1}</button>)}
+ {targets.map((id,i)=><button key={id} aria-label={'安装位 '+(i+1)} data-anchor={id} className={'socket '+(i===0?'first':'')} onClick={()=>onPlace?.(id)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();onPlace?.(id,e.dataTransfer.getData('text/plain'))}}>{targets.length===1?<Plus size={16}/>:i+1}</button>)}
  {!build&&<div className="viewSelect">
  {mode==='explode'&&<label className="slider">拆解程度<input aria-label="拆解程度" type="range" min="0" max="100" value={spread} onChange={e=>setSpread(+e.target.value)}/>{spread}%</label>}
  <div className="tabs">{[['whole','整机',Box],['explode','爆炸图',Boxes],['single','单件',Focus]].map(([id,name,Icon]:any)=><button key={id} className={mode===id?'active':''} onClick={()=>setMode(id)}><Icon size={16}/>{name}</button>)}<i/><button title="切换部件标注" className={labels&&mode!=='single'?'lit':''} disabled={mode==='single'} onClick={()=>setLabels(!labels)}><Tags size={16}/>标注</button></div></div>}

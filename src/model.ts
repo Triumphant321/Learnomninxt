@@ -69,7 +69,7 @@ export function aircraft(){
   cyl(black,x,0,z,13.1,3.4,36);ring(silver,x,1.8,z,4,3,.25,16)
   for(const i of both)for(const k of both)cyl(deep,x+i*6,1.8,z+k*6,1.18,.18)
  }
- start('guard','guard',[0,-22,0],[0,-32,0],[86,0,89])
+ start('guard','guard',[0,-22,0],[0,-32,0],[-96,0,23])
  for(const [x,z] of corners){
   ring(black,x,0,z,51.5,49.9,10)
   for(const h of [-5,4.7])ring(edge,x,h,z,52.2,49.4,1.1)
@@ -103,7 +103,7 @@ export function aircraft(){
    const a=[-1,1,1,-1][k],b=[-1,1,-1,1][k]
    start('m'+i+'s'+k,'fastener',[x+6*a,2.1,z+6*b],[x*.34,14,z*.35]);bolt(0,0,0,1.85,6)
   }
-  start('prop'+i,'prop',[x,-21,z],[x*.34,-41,z*.35])
+  start('prop'+i,'prop',[x,-21,z],[x*.27,-36,z*.3])
   const s=i<2?1:-1
   for(let j=0;j<3;j++){
    let a=j*PI*2/3+i*.87
@@ -115,7 +115,7 @@ export function aircraft(){
    const stripe=box(orange,-Math.sin(a)*39.5,.75,-Math.cos(a)*39.5,9.4,.6,2.3,0,a);stripe.rotateZ(s*.16)
   }
   cyl(black,0,0,0,6,4);cyl(edge,0,-2.4,0,4,1)
-  start('hub'+i,'fastener',[x,-24,z],[x*.34,-50,z*.35]);for(const k of both){cyl(silver,k*2.5,0,0,1.35,1.2,12);cyl(deep,k*2.5,-.65,0,.72,.15,6)}
+  start('hub'+i,'fastener',[x,-24,z],[x*.27,-50,z*.3]);for(const k of both){cyl(silver,k*2.5,0,0,1.35,1.2,12);cyl(deep,k*2.5,-.65,0,.72,.15,6)}
   for(let n=-1;n<=1;n++){
    start('phase'+(i*3+n+1),'loom',[0,0,0],[x*.15,4,z*.18],[x*.7,3,z*.78])
    wire(n===0?edge:rubber,1.07,[x,-5,z],[x*.8,-2,z+n*3],[x*.7,4,z*.68+n*3],[x*.5,5,z*.36+n*3],[Math.sign(x)*18,9,Math.sign(z)*12+n*4-10])
@@ -143,7 +143,7 @@ export function aircraft(){
   box(deep,x+Math.sin(a)*1.92,2.7,z+Math.cos(a)*1.92,w-1,2.3,.25,0,a)
   for(let i=0;i<n;i++){const u=(i-(n-1)/2)*1.1;box(gold,x+u*Math.cos(a),2.6,z-u*Math.sin(a),.44,.5,5.1,0,a)}
  }
- start('esc','esc',[0,8,-10],[46,11,-18]);pcb(41,39,green)
+ start('esc','esc',[0,8,-10],[82,33,-20]);pcb(41,39,green)
  for(let i of both)for(let k of both)for(let j=0;j<3;j++){
   const z=k*(7+j*4)
   box(gold,i*18,1,z,5,.36,3.4,.18)
@@ -155,7 +155,7 @@ export function aircraft(){
  cyl(rubber,0,0,0,6.7,21,32,0).rotateZ(PI/2)
  for(const i of both){cyl(silver,i*10.5,0,0,6.2,1,24).rotateZ(PI/2);wire(silver,.69,[i*10,0,0],[i*11,0,5],[i*6,.5,12])}
  cyl(white,-7.9,0,0,6.77,3.3,32).rotateZ(PI/2)
- start('fc','fc',[0,19,-10],[-20,41,0])
+ start('fc','fc',[0,19,-10],[-77,53,-22])
  pcb(32,27,black);box(deep,0,1.83,0,9,1.9,9,.25)
  paint('NXT',0,2.82,0,7,2.6)
  socket(0,11,8);socket(-14,9,4,-PI/2);socket(-14,0,4,-PI/2);socket(-14,-9,6,-PI/2)
@@ -169,7 +169,7 @@ export function aircraft(){
  for(const i of both){wire(rubber,.91,[10*i,0,-7],[28*i,8,-24],[49*i,38,-41]);wire(black,1.03,[49*i,38,-41],[54*i,44,-45],[65*i,59,-53])}
  start('rcwire','loom',[0,0,0],[0,39,-10],[-23,14,-30])
  for(let i=0;i<3;i++)wire([gold,red,rubber][i],.7,[i*2,11,-53],[-24-i*1.5,13,-40],[-23-i,18,-9],[-16,21,-1+i])
- start('jack','jack',[0,0,0],[0,12,-60],[47,30,-53])
+ start('jack','jack',[0,0,0],[0,12,-60],[56,29,-62])
  for(const i of both){
   wire(i===1?red:rubber,2.45,[6*i,9,-27],[23,15+3*i,-36],[47+i*3,22,-38],[56+i*3,29,-58])
   cyl(gold,56+3*i,29,-70,2.4,6,24,PI/2)
@@ -182,7 +182,7 @@ export function aircraft(){
   wire(i>0?red:rubber,1.12,[i*6,9,-27],[-30+i*2,10,-19],[-32+i*2,11,9])
   wire(i>0?red:rubber,1,[-32+i*2,11,31],[-35+i*2,13,51],[-28,12,53+i*2])
  }
- start('computer','computer',[0,11,48],[0,56,30]);pcb(56,59,green)
+ start('computer','computer',[0,11,48],[-32,44,27]);pcb(56,59,green)
  box(black,0,3,0,47,4,47,1);box(green,0,5.5,0,48,1,45)
  for(let i of both){
   box(silver,25*i,5,10,11,9,15,.8);box(deep,30.6*i,5,10,.42,6,13);box(blue,31*i,4,10,.5,2,12)
@@ -191,7 +191,7 @@ export function aircraft(){
  }
  for(let i=0;i<5;i++)box(deep,(i-2)*9,6.5,0,8,1,18)
  start('ssd','ssd',[25,6,46],[72,46,22]);box(green,0,0,0,22,1,30,.4);box(deep,0,-1.5,0,17,2,18,.4);bolt(0,1,12)
- start('cool','cool',[0,25,48],[0,79,33])
+ start('cool','cool',[0,25,48],[15,82,44],[0,8,0])
  box(black,0,-4,0,52,3.5,52,1.3)
  for(let i=-12;i<=12;i++)box(edge,i*2,-.25,0,1,5,51)
  box(rubber,0,3,0,52,2,52,1.2);ring(black,0,6,0,25,21,6)
@@ -215,7 +215,7 @@ export function aircraft(){
  }
  start('bracket','bracket',[0,24,84],[0,55,64]);box(black,0,0,0,67,20,3,1)
  for(let i of both){box(black,i*29,7,-4,6,13,10,1);box(orange,i*30,15,-3,6,3,10,1);bolt(i*30,16,-4)}
- start('cam','cam',[0,24,98],[0,66,100])
+ start('cam','cam',[0,24,98],[-30,54,89],[0,0,13])
  box(light,0,0,0,90,25,25,8)
  box(white,0,0,5,89.8,24.8,15,7.35)
  box(deep,0,0,10.6,79,18.8,4.2,2.1)
@@ -234,7 +234,7 @@ export function aircraft(){
  start('usb','usb',[0,0,0],[0,61,54],[50,24,76])
  wire(rubber,1.97,[44,24,98],[53,24,98],[53,18,76],[45,16,59],[32,16,58])
  box(black,47,24,98,7,6,11,1);box(black,35,16,58,11,7,14,1)
- start('battery','battery',[0,58,-43],[0,110,-42])
+ start('battery','battery',[0,58,-43],[0,110,-42],[0,19,0])
  box(black,0,0,0,49,36,74,5.5)
  for(let i=-2;i<3;i++)box(edge,0,i*5,0,49.3,.6,67,.25)
  box(rubber,0,0,0,49.8,36.5,55,3)
