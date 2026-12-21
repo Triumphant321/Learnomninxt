@@ -9,3 +9,50 @@
 - 用仓库公开访问码查看 [Fusion](https://a360.co/3vK6dJd) 模型树，包含 XI35_base_frame_FastLAB_V2.0_HORI、XI35Protector、NxtPX4、4IN1_LDO、4 个 ODDITYRC2006_3、4 个 3.5Inch_propeller、Multi-fisheye、Jeston Orin Nx assemble、6mm_plastic_post、M3X35mm:3 至 :7。选中 :3 可见板间柱。该模型为四鱼眼版。STEP 需要邮件转换，没有提交个人数据。不能将其等同于 Stereo 的加工图，也不能把 35 mm 柱当作电机螺丝。
 - 用户资料中能看到 Holybro KakuteH7 V1.3 和 RadioLink 字样，电调及接收机子型号、桨径、供电均待核。保留为版本分流提示，禁止把练习针序移植到这台机。交接 ZIP 内旧委托与本次开发目标不同，未上传或重发照片。
 - 资料本地缓存位于相邻 tmp，运行不依赖它。打包将内联脚本与样式，移动单文件即可离线使用。
+
+## 可接手版本 v0.1.0
+
+截至 2026-12-21，单文件主线 9 章 77 步，共 191 个计分操作。前 53 步为装配，后 24 步为调试与断电复盘。23 类图鉴，每类有自测。91 个独立场景对象，部分为总成。11 组接线，34 对端子，7 个仪表场景。开发提交记录见 git log --oneline。项目不依赖上游仓库或外部 CDN。
+
+- 用户入口在上级目录 OmniNxt Stereo.html。源码在本目录，进入项目后用 Node 24.19.0、npm 11.17.0。
+- 本机已有依赖。干净环境先运行 npm.cmd ci，再运行 npm.cmd run dev。开发地址默认为 http://127.0.0.1:5173/ 。改动后运行 npm.cmd run check，构建会覆盖上级单文件。不要只改 dist 或发布 HTML。
+- npm.cmd run build 执行 TypeScript、Vite、inline.mjs，将脚本、样式、第三方许可内联。因离线交付，构建报告会提示单包大于 500 kB。lucide-react 的 use client 提示不影响纯前端应用。
+- npm.cmd test 运行课程约束。npm.cmd run test:offline 用本机 Chrome 无头独立上下文，屏蔽网络读发布文件，以页面交互走完主线。npm.cmd run test:layout 检查四种视口与隐藏恢复。若本机仅安装 Edge，可在 PowerShell 中设置 $env:CHANNEL = 'msedge'。测试截图写入 test-results，docs 下保留发布时截屏，下一轮按需更新。
+- 最近完整验证通过。包括错误选择、过长螺钉、拖放、撤销、刷新续关、错接 VBAT、针脚翻面、通断及电流孔误操作、对频时序、双摇杆、失联与电机反转复测、导入导出与实物笔记恢复。视口 390×844、1024×768、1280×720、1920×1080。移动端仅做布局冒烟，完整通关按桌面鼠标验证。
+- 发布文件 SHA256 为 1E0BA93F5C41B46D3E8850173C6681D3ECEC39853A1C871C3189053B3662F0D4。入口图见 [README](README.md)。
+
+### 代码地图
+
+| 位置 | 内容 |
+| --- | --- |
+| src/model.ts | Three.js 参数化场景、材质、零件局部原点与爆炸向量。坐标 +Y 向上，+Z 机头，机体右侧为 −X。位置单位按 mm 的量级示意。 |
+| src/Scene.tsx | 共享渲染器、缩略图、相机、射线拾取、遮挡隐藏、投影标注和装配目标。按对象合并同材质网格。 |
+| src/parts.ts | 23 类资料与 26 个来源，级别是论文、清单、参考构型或本课选型。 |
+| src/course.ts | 主线顺序和问题数据。place 的第一项是正确选件，展示时打乱。wire 以功能名判定。built(i) 按此前步骤生成场景。 |
+| src/Task.tsx | 拖装、连线、表笔、校准、摇杆、电机、数据流交互。 |
+| src/Panels.tsx | 7 个设备设置练习，前置在对应核对题之前。通过 course.ts 的 labs 映射关联，调整标题要同步检查。 |
+| src/Pinout.tsx、Guide.tsx | 板端视角与术语。 |
+| src/main.tsx | 导航、图鉴、手册、档案和主线/单练区分。 |
+| src/style.css、lab.css | 基础样式、工位样式与响应式布局。 |
+| tests | 数据约束、离线回归、响应式检查。 |
+
+### 进度兼容
+
+当前 localStorage 键 omninxt-class-1，version 为 1。index 是从零起算的主线步骤，done 是已通过的动作编号，接线可乱序，其他按顺序。learned 是图鉴答对的部件 ID，notes 保存各部件的个人记录，log 保存最近 500 条记录，guide 是提示开关。临时训练不改主线，只记录日志。后续调整步骤顺序、题数或 unit 时先实现版本迁移，优先改为稳定步骤 ID。不要用清空旧档解决兼容问题。
+
+### 证据与选型边界
+
+- [Nxt-FC](https://github.com/HKUST-Aerial-Robotics/Nxt-FC) 提及 RC_PORT_CONFIG、MAV_0_CONFIG 和 TELEM2。量产 [NxtPX4v2](https://micoair.com/flightcontroller_nxtpx4v2/) 接口按 [正面](https://micoair.com/wp-content/uploads/2024/03/NxtPX4v2-Ports-Top.png) 与 [背面](https://micoair.com/wp-content/uploads/2024/03/NxtPX4v2-Ports-Bottom.png) 图。TELEM1 对应 UART 的描述在仓库和量产板资料中不一致，未用于课程链路。TELEM2 为 UART4，RC 为 UART5。无板载罗盘。
+- [D435 图纸](https://www.realsenseai.com/wp-content/uploads/2026/03/RealSense-D400-Series-Datasheet-Mar-2026.pdf#page=139) 后孔 M3，孔距 45 mm，最大旋入 3 mm。M3×5 对 3 mm 支架只为演算。不能将孔距当作双目基线。
+- 选 [GEPRC SPEEDX2 1804 2450KV](https://geprc.com/product/geprc-speedx2-1804-2450kv-3450kv-motor/) 作为 README 电机档位示例。M2×6 或 M2×8 随件信息不构成任何机架的选长结论。课中允许旋入 2–3 mm 为虚拟题设。
+- [MicoAir AM32 55A](https://micoair.com/en/docs/esc/55a-am32-esc) 与 [AT9S + R12DSM](https://www.radiolink.com/en/r12dsm_faq) 为选定教学配置，非论文确认物料。12V 载板练习、独立稳压、XT60、电容、支架与布局均要据实物二次设计。
+- [PX4 执行器](https://docs.px4.io/main/en/config/actuators)、[接收机](https://docs.px4.io/main/en/config/radio)、[保护逻辑](https://docs.px4.io/main/en/config/safety) 等参考 main 分支，真实设置必须固定固件、QGC 和板卡版本后复核。学习应用中的模拟设置不代表原版软件界面，也不会写入硬件。
+- 仅在本地阅读用户交接文档与图片，无原照或用户对话打包进应用。临时资料目录 ../tmp 为本次调研缓存，包含论文、板图以及上游浅克隆。git 部分克隆未成功取回论文 blob，后改从项目站 PDF 阅读，浅克隆不用于构建。
+
+### 下一轮优先级
+
+1. **实物和版本**。获取 Stereo 专用 CAD 或在用户提供的实物上确认尺寸、机架板厚、孔距、螺纹和最大安全伸入量。优先记录电机孔与夹层、支柱有效深度、相机支架截面。分开维护参考方案和实验室 Kakute 方案。真实 ESC、RX、载板及电池标记未确认前，保留待核。
+2. **机械细化**。独立建模护圈固定件、主机与载板、桨毂双螺钉、散热与风扇线、存储和无线网卡、热缩及端子锁扣。现有 3D 路径、孔位与电子件封装有简化和可能的干涉。底座、支架、部分锁固件为几何示意，不能导出加工。用实际尺寸更新模型并增加旋入、净空与干涉判定。
+3. **电气验证**。现阶段按预定路径判题，测量是预设故障。下一步可引入可编辑网络、每芯的压接和退针、不同插座方向、实际接错后随测点变化的读数。电机三相换序允许作为不同初始排列，单独复测旋向。当前强制 A/B/C 同名只为教学记录。
+4. **调试深度**。目前是脚本式离线练习，未模拟焊料热过程、射频、真实电压电流、PX4 控制环或飞行动力学。可先加入只读 ULog 复盘、SITL 单独工程、离线双目与 IMU 时间戳样本、校准质量诊断。没有实机验收、真实失联动作验证、Stereo-VINS 工程移植或试飞结论。
+5. **回归**。新增练习同步修改 tests/offline.mjs，特别覆盖撤销、半关读档、版本迁移和错误选项。保留无桨测试先于装桨的测试约束。每轮补充本文件并做本地 Git 提交。
