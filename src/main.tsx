@@ -31,6 +31,7 @@ import {
   Info,
   GraduationCap,
   SlidersHorizontal,
+  Cable,
 } from 'lucide-react'
 import { groups, parts, byId, sources } from './parts'
 import { course, debugStart, total, completed, mix, chapters } from './course'
@@ -38,10 +39,23 @@ import { Scene, Thumb, initScene, models } from './Scene'
 import { Task } from './Task'
 import { Pinout } from './Pinout'
 import { Guide } from './Guide'
+import {
+  type Lead,
+  validHarness,
+  scaffold,
+  bridge,
+  currentArea,
+  progress,
+  clean,
+  same,
+  groupFor,
+} from './circuit'
 import './style.css'
 import './lab.css'
-const pages = ['部件图鉴', '装配工位', '调试实验室', '学习手册']
-const icons = [Box, Wrench, SlidersHorizontal, BookOpen]
+import './electric.css'
+import { Electrical, emptyShop, validShop, type WorkshopSave } from './Electrical'
+const pages = ['部件图鉴', '装配工位', '调试实验室', '学习手册', '电路工坊']
+const icons = [Box, Wrench, SlidersHorizontal, BookOpen, Cable]
 const fmt = (n: number) => String(n).padStart(2, '0')
 const key = 'omninxt-class-1'
 type RecordData = {
@@ -52,6 +66,8 @@ type RecordData = {
   log: string[]
   notes: Record<string, string>
   guide: boolean
+  wires?: Lead[]
+  shop?: WorkshopSave
 }
 const fresh: RecordData = { version: 1, index: 0, done: [], learned: [], log: [], notes: {}, guide: true }
 function validate(v: RecordData): RecordData {
@@ -78,7 +94,21 @@ function validate(v: RecordData): RecordData {
     Object.values(v.notes).some((s) => typeof s !== 'string')
   )
     throw Error()
-  return { ...fresh, ...v, guide: !!v.guide }
+  if (v.shop !== undefined && !validShop(v.shop)) throw Error()
+  const w = v.wires === undefined ? scaffold(v.index, v.done) : v.wires
+  if (!validHarness(w)) throw Error()
+  const fixture = course[v.index]?.case
+  const hasBridge = w.some((e) => same(e, bridge))
+  const training = fixture === 'short' || fixture === 'open'
+  if (
+    !clean(training ? w.filter((e) => !same(e, bridge)) : w, v.index - 1) ||
+    w.some((e) => groupFor(e)!.index > v.index)
+  )
+    throw Error()
+  if ((fixture === 'short' && !hasBridge) || (fixture === 'open' && hasBridge && v.done.length))
+    throw Error()
+  const done = course[v.index]?.kind === 'wire' ? progress(currentArea(v.index), w) : v.done
+  return { ...fresh, ...v, done, wires: w, guide: !!v.guide }
 }
 function restore() {
   try {
@@ -119,6 +149,7 @@ function App() {
     [modal, setModal] = useState(''),
     [practice, setPractice] = useState<number | null>(null),
     [temp, setTemp] = useState<number[]>([]),
+    [trial, setTrial] = useState<Lead[]>([]),
     [incorrect, setIncorrect] = useState(false),
     [notice, setNotice] = useState(''),
     [sidebar, setSidebar] = useState(false),
@@ -130,6 +161,10 @@ function App() {
     lesson = course[index],
     done = practice === null ? save.done : temp,
     finished = lesson && done.length === lesson.unit
+  const wires = practice === null ? (save.wires ?? []) : trial
+  const shop = save.shop || emptyShop
+  const editShop = (patch: Partial<WorkshopSave>) =>
+    setSave((s) => ({ ...s, shop: { ...(s.shop || emptyShop), ...patch } }))
   const p = byId[part],
     test = save.learned.includes(part),
     count = completed(save.index) + save.done.length
@@ -145,6 +180,15 @@ function App() {
         log((practice === null ? '通过 ' : '单练 ') + fmt(index + 1) + ' ' + lesson.title)
     }
   }
+  const changeWires = (w: Lead[]) => {
+    const d = lesson.kind === 'wire' ? progress(currentArea(index), w) : []
+    if (practice === null) update({ wires: w, done: d })
+    else {
+      setTrial(w)
+      setTemp(d)
+    }
+    if (d.length === lesson.unit && !finished) log('接线完成 · ' + lesson.title)
+  }
   const go = (i: number) => {
     setReturnToTask(false)
     if (i === save.index) {
@@ -152,6 +196,7 @@ function App() {
     } else {
       setPractice(i)
       setTemp([])
+      setTrial(scaffold(i))
     }
     setPage(i < debugStart ? 1 : 2)
     setSidebar(false)
@@ -160,7 +205,11 @@ function App() {
   }
   const next = () => {
     if (practice === null) {
-      update({ index: index + 1, done: [] })
+      update({
+        index: index + 1,
+        done: [],
+        wires: course[index + 1]?.case === 'short' ? [...wires, bridge] : wires,
+      })
       setPage(index + 1 < debugStart ? 1 : 2)
     } else if (index + 1 < course.length) go(index + 1)
     else go(save.index)
@@ -371,7 +420,7 @@ function App() {
       {page !== 3 && (
         <button className="showMenu" onClick={() => setSidebar(!sidebar)}>
           <Menu size={18} />
-          {page === 0 ? '目录' : '流程'}
+          {page === 0 ? '目录' : page === 4 ? '分区' : '流程'}
         </button>
       )}
       {sidebar && <div className="shade" onClick={() => setSidebar(false)} />}
@@ -474,6 +523,16 @@ function App() {
             </div>
           </aside>
         </main>
+      ) : page === 4 ? (
+        <Electrical
+          wires={shop.w}
+          save={(w) => editShop({ w })}
+          log={log}
+          shop={shop}
+          update={editShop}
+          open={sidebar}
+          close={() => setSidebar(false)}
+        />
       ) : page === 3 ? (
         <Manual tab={manual} setTab={setManual} select={select} go={go} save={save} update={update} />
       ) : lesson ? (
@@ -496,6 +555,8 @@ function App() {
               key={index + '-' + reset}
               index={index}
               done={done}
+              wires={wires}
+              saveWires={changeWires}
               complete={complete}
               log={log}
               guide={save.guide}
@@ -529,16 +590,16 @@ function App() {
                     <MouseIcon />
                     操作
                   </strong>
-                  在下方选零件，再点橙色安装位。也可把零件拖到安装位。按编号逐个装入。
+                  从托盘拖零件到三维机身，靠近编号 1 看到吸附提示再松开。也能先选件，再点安装位。
                 </div>
               )}
               {lesson.kind === 'wire' && (
                 <div className="tip">
                   <strong>
                     <Info />
-                    逻辑接线图
+                    三维接线
                   </strong>
-                  左列选起点，右列选终点，或从左向右拖线。端子按题目排列，实际针序查厂图。
+                  从模型上的圆点拖到另一端，也可以点两侧端子。线接错会保留，断供后用通断档追线，选「拆线」改接。标注按功能分组，实际针序查厂图。
                 </div>
               )}
               <div className="citation">
@@ -580,19 +641,22 @@ function App() {
                   <ArrowLeft />
                   上一步
                 </button>
+                {lesson.kind !== 'wire' && (
+                  <button
+                    disabled={!done.length}
+                    onClick={() => {
+                      record(done.slice(0, -1))
+                      setReset((n) => n + 1)
+                    }}
+                  >
+                    <Undo2 />
+                    撤销
+                  </button>
+                )}
                 <button
-                  disabled={!done.length}
                   onClick={() => {
-                    record(done.slice(0, -1))
-                    setReset((n) => n + 1)
-                  }}
-                >
-                  <Undo2 />
-                  撤销
-                </button>
-                <button
-                  onClick={() => {
-                    record([])
+                    if (lesson.kind === 'wire' || lesson.kind === 'meter') changeWires(scaffold(index))
+                    else record([])
                     setReset((n) => n + 1)
                   }}
                 >
@@ -658,13 +722,16 @@ function App() {
                 <p>第一次接触无人机？先读学习手册中的新手术语，了解供电、控制和数据各自的路径。</p>
                 <p>1　打开部件图鉴。点模型、标注或目录，切换爆炸图和单件，读完做一道自测。</p>
                 <p>
-                  2　进入装配工位。选择合适的件，逐个点安装位。端子连错可以立刻重试。关闭操作提示可挑战自己。
+                  2　进入装配工位。选择合适的件，逐个点安装位。从一个三维端子拖到另一个。连错时先断供、测量，再拆线重接。关闭操作提示可挑战自己。
                 </p>
                 <p>
                   3　从第 1 步连续完成会记录主线。点流程中的任一关可单练，右上角的学习进度可返回主线。
                 </p>
                 <p>
                   4　调试实验室包含模拟六面校准、遥控摇杆和电机故障。手册可以查资料、记录实际型号和尺寸。
+                </p>
+                <p>
+                  5　电路工坊独立保存。可选故障任务，先测量并记录，修复后再复测。用黑笔接参考点，红笔接测点，切换分区能保留测点。
                 </p>
                 <div className="tip">
                   <strong>

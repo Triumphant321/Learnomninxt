@@ -13,4 +13,8 @@ if (html.includes('src="/assets/') || html.length < 300000) throw Error('未完�
 const notices = ['three', 'react', 'react-dom', 'scheduler', 'lucide-react']
   .map((name) => name + '\n' + readFileSync('node_modules/' + name + '/LICENSE', 'utf8'))
   .join('\n\n')
-writeFileSync('../OmniNxt Stereo.html', html + '\n<!--\n' + notices.replaceAll('-->', '-- >') + '\n-->\n')
+for (const path of ['../', 'release/'])
+  writeFileSync(
+    path + 'OmniNxt Stereo.html',
+    html + '\n<!--\n' + notices.replaceAll('-->', '-- >') + '\n-->\n',
+  )

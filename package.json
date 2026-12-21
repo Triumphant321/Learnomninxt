@@ -1,13 +1,13 @@
 {
   "name": "stereolab",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OmniNxt Stereo offline assembly and avionics learning lab",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "tsc --noEmit && vite build && node inline.mjs",
     "test": "node --test tests/*.test.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "test:offline": "node tests/offline.mjs",
+    "test:offline": "node tests/offline.mjs && node tests/workshop.mjs",
     "test:layout": "node tests/layout.mjs",
     "check": "npm run build && npm test && npm run test:offline && npm run test:layout",
     "format": "prettier --write src tests inline.mjs tsconfig.json"

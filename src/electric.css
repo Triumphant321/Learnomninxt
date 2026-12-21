@@ -1,0 +1,664 @@
+/* Electrical workstation and overlaid 3D test points */
+.socket.snap {
+  border: 2px solid #179b70 !important;
+  background: #dbf9ee !important;
+  color: #137555 !important;
+  box-shadow: 0 0 0 9px #16ad772c !important;
+}
+.electric {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  position: relative;
+  container-type: inline-size;
+  user-select: none;
+  background:
+    radial-gradient(circle, #b3c0ce77 0.84px, transparent 1px) center/21px 21px,
+    radial-gradient(ellipse at 48% 42%, #fcfdfe, #eaf0f6);
+}
+.electric button,
+.electric b,
+.electric strong {
+  font-size: 13px;
+}
+.electric button:focus-visible,
+.areaRow:focus-visible {
+  outline: 2px solid #077bd5;
+}
+.electric button svg,
+.electric strong svg {
+  height: 16px;
+  width: 16px;
+}
+.elTools,
+.scopeTitle,
+.scopeTitle > div,
+.elTools strong,
+.meterKeys > div,
+.dial,
+.meterDock,
+.measureAction,
+.areaRow,
+.leadRow,
+.shopStatus,
+.shopReset,
+.shopStatus span,
+.orbitHelp {
+  display: flex;
+  align-items: center;
+}
+.elTools {
+  gap: 6px;
+  padding: 9px 14px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.elTools span {
+  flex: 1;
+}
+.elTools b,
+.meterPassed {
+  font-size: 12px;
+  color: #13785e;
+}
+.elTools strong {
+  gap: 7px;
+}
+.elTools button,
+.scopeTitle button,
+.meterKeys button,
+.measureAction button,
+.shopReset button {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid #dfe5eb;
+  background: white;
+  gap: 5px;
+  white-space: nowrap;
+  color: #425164;
+  font-weight: 550;
+}
+.elTools button:hover:not(:disabled),
+.scopeTitle button:hover,
+.meterKeys button:hover,
+.measureAction button:hover,
+.shopReset button:hover {
+  border-color: #f58957;
+  color: #c4430a;
+}
+.elTools button.active,
+.meterKeys button.active,
+.meterKeys button.selected {
+  background: #fff2e9;
+  border-color: #ffae88;
+  color: #c74812;
+}
+.elTools .supply {
+  color: #0d735b;
+  background: #effbf7;
+  border-color: #a6decb;
+}
+.elTools .powered {
+  color: #af301c;
+  background: #fff1ea;
+  border-color: #ffbb99;
+}
+.scopeTitle {
+  justify-content: space-between;
+  padding: 10px 16px 0;
+  color: #435467;
+}
+.scopeTitle > div {
+  gap: 3px;
+  z-index: 2;
+}
+.scopeTitle button {
+  height: 27px;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+.scope {
+  position: relative;
+  flex: 1;
+  min-height: 164px;
+  overflow: hidden;
+  touch-action: none;
+}
+.scope canvas,
+.scope > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scope canvas {
+  cursor: grab;
+}
+.scope canvas:active {
+  cursor: grabbing;
+}
+.tool-cut canvas {
+  cursor: crosshair;
+}
+.scope > svg {
+  pointer-events: none;
+}
+.scope > svg path {
+  stroke: #8293a9;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  fill: none;
+  opacity: 0.73;
+}
+.scope > svg path:is(.origin, .hover, .pos, .neg) {
+  stroke: #ff6f25;
+  stroke-width: 2;
+  stroke-dasharray: none;
+  opacity: 1;
+}
+.scope .pinPad {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pin);
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px #2137509c;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: crosshair;
+}
+.pinPad.connected:after {
+  content: '';
+  background: #fff;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+.bank {
+  display: flex;
+  position: absolute;
+  top: 6%;
+  bottom: 9%;
+  justify-content: center;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(3px, 1.05vh, 12px);
+  pointer-events: none;
+}
+.bank0 {
+  left: 12px;
+}
+.bank1 {
+  right: 12px;
+  align-items: flex-end;
+}
+.electric .pinLabel {
+  padding: 0 9px;
+  min-height: 21px;
+  height: clamp(25px, 4vh, 35px);
+  border-radius: 7px;
+  gap: 6px;
+  font-weight: 600;
+  background: #fffffff5;
+  border: 1px solid #d2dbe5;
+  box-shadow: 0 2px 5px #31415a0b;
+  font-size: 12px;
+  cursor: crosshair;
+  touch-action: none;
+  pointer-events: auto;
+  color: #354459;
+}
+.pinLabel i,
+.leadRow i,
+.meterKeys i,
+.shopStatus i {
+  width: 8px;
+  height: 8px;
+  background: var(--pin);
+  border-radius: 50%;
+  display: block;
+}
+.bank0 button {
+  flex-direction: row-reverse;
+}
+.pinLabel small {
+  font-size: 10px;
+  color: var(--green);
+}
+.electric .pinLabel.connected {
+  border-color: #a0d6c5;
+}
+.scope button:is(.origin, .hover, .neg, .pos, :hover) {
+  outline: 2px solid #fc7439;
+  box-shadow: 0 0 0 4px #ff7e341c;
+  z-index: 3;
+}
+.scope button.neg {
+  outline-color: #15212f;
+}
+.scope button.pos {
+  outline-color: #ed361c;
+}
+.scope .pinPad.origin {
+  animation: pinFocus 1.25s infinite;
+}
+@keyframes pinFocus {
+  50% {
+    box-shadow: 0 0 0 9px #ff5e3440;
+  }
+}
+.orbitHelp {
+  position: absolute;
+  bottom: 9px;
+  gap: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: #718195;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.electric .elAdvice {
+  min-height: 36px;
+  line-height: 1.6;
+  text-align: left;
+  padding: 7px 15px;
+  background: #f7fafc;
+  border-top: 1px solid #dfe5ed;
+  font-size: 12px;
+  color: #475b72;
+}
+.electric .elAdvice.error {
+  background: #fff1ea;
+  color: #b03714;
+}
+.electric .elAdvice.info {
+  background: #e5f5f1;
+  color: #0b694f;
+}
+.electric .elAdvice svg {
+  flex-shrink: 0;
+}
+.meterDock {
+  background: white;
+  padding: 12px 15px 9px;
+  border-top: 1px solid var(--line);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.dial {
+  gap: 12px;
+  justify-content: space-between;
+}
+.meterLCD {
+  background: #1b2932;
+  color: #ccf6ce;
+  padding: 8px 13px;
+  border-radius: 9px;
+  min-width: 147px;
+  flex: 1;
+  max-width: 260px;
+  box-shadow: inset 0 2px 5px #050c1288;
+}
+.meterLCD small {
+  display: block;
+  font-size: 10px;
+  color: #a3b8b6;
+  white-space: nowrap;
+}
+.meterLCD output {
+  font:
+    600 clamp(20px, 3.7cqw, 28px)/1.42 Consolas,
+    monospace;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  white-space: nowrap;
+}
+.meterLCD output svg {
+  width: 15px;
+}
+.meterKeys {
+  flex: 1.7;
+  display: grid;
+  gap: 5px;
+}
+.meterKeys > div {
+  gap: 5px;
+}
+.meterKeys button {
+  height: 30px;
+  flex: 1;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.meterKeys button[aria-label='收表笔'] {
+  flex: 0;
+}
+.meterKeys button[data-probe] {
+  touch-action: none;
+  cursor: grab;
+}
+.meterKeys i {
+  --pin: #1f2d3e;
+  box-shadow: 0 0 0 2px #dce2e9;
+}
+.meterKeys [data-probe='red'] i {
+  --pin: #ed412e;
+}
+.measureAction {
+  flex-direction: column;
+  gap: 5px;
+}
+.measureAction button {
+  height: 30px;
+  min-width: 65px;
+}
+.measureAction button.capture {
+  background: #24394a;
+  border-color: #24394a;
+  color: white;
+  height: 38px;
+}
+.measureAction button.capture:hover {
+  background: #344f62;
+  color: white;
+}
+.readInfo {
+  font-size: 12px;
+  color: #647487;
+  line-height: 1.5;
+}
+.miniPop {
+  padding: 18px;
+  z-index: 6;
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  width: min(90%, 365px);
+  transform: translate(-50%, -50%);
+  border-radius: 14px;
+  border: 1px solid #e2e7ef;
+  box-shadow: 0 8px 50px #1e344532;
+  background: white;
+}
+.miniPop > button {
+  width: 100%;
+  justify-content: space-between;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-top: 10px;
+}
+.miniPop > button:hover {
+  background: var(--soft);
+}
+.meterPassed {
+  display: none;
+}
+.areaRow {
+  width: 100%;
+  height: 43px;
+  gap: 9px;
+  font-size: 13px;
+  border-radius: 8px;
+  justify-content: flex-start;
+  padding: 0 10px;
+  color: #465569;
+  text-align: left;
+}
+.areaRow small,
+.areaRow span {
+  color: #8592a1;
+  font: 12px Consolas;
+}
+.areaRow span {
+  margin-left: auto;
+}
+.areaRow:hover {
+  background: var(--bg);
+}
+.areaRow.active {
+  background: var(--soft);
+  color: #d84b13;
+  font-weight: 700;
+}
+.shopReset {
+  gap: 8px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.shopReset button {
+  padding: 0 8px;
+  font-size: 12px;
+  flex: 1;
+}
+.shopDetail h2 {
+  margin: 16px 0;
+}
+.shopDetail h3 {
+  margin: 22px 0 10px;
+  font-size: 14px;
+}
+.shopDetail p,
+.shopDetail ol {
+  color: #576678;
+  font-size: 13px;
+  line-height: 1.82;
+}
+.shopDetail select {
+  font: inherit;
+  width: 100%;
+  height: 38px;
+  border-radius: 7px;
+  background: #f7f9fb;
+  border: 1px solid #d9e1eb;
+  color: #2a384a;
+  padding-inline: 8px;
+}
+.shopDetail .textLink {
+  font-size: 12px;
+  margin: 6px 18px 6px 0;
+}
+.shopDetail .stages {
+  padding-left: 24px;
+  color: #93a1b1;
+}
+.shopDetail .stages .active {
+  color: #157d61;
+  font-weight: 600;
+}
+.shopDetail p.subtle {
+  font-size: 12px;
+  color: #738193;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.shopStatus {
+  gap: 14px;
+  padding: 13px;
+  margin-top: 10px;
+  background: #f3f6f9;
+  border-radius: 8px;
+}
+.shopStatus span {
+  gap: 6px;
+  font-size: 12px;
+  color: #66778c;
+}
+.shopStatus i {
+  background: #b1bfcd;
+}
+.shopStatus .lit i {
+  background: #18ae78;
+  box-shadow: 0 0 0 2px #ccebdc;
+}
+.leadRow,
+.readingRow {
+  padding: 6px 3px;
+  border-bottom: 1px solid #edf0f4;
+  color: #40536a;
+  font-size: 12px;
+  gap: 7px;
+}
+.leadRow i {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
+.leadRow button {
+  margin-left: auto;
+  padding: 5px;
+  color: #728297;
+}
+.leadRow:hover {
+  background: var(--soft);
+}
+@media (max-height: 760px) {
+  .elTools {
+    padding-block: 5px;
+  }
+  .meterDock {
+    padding: 7px 10px 4px;
+    gap: 3px;
+  }
+  .electric .elAdvice {
+    padding-block: 4px;
+    min-height: 30px;
+  }
+  .scopeTitle {
+    padding-top: 5px;
+  }
+  .bank {
+    gap: 3px;
+    top: 2%;
+    bottom: 4%;
+  }
+  .orbitHelp {
+    bottom: 2px;
+  }
+  .areaRow {
+    height: 36px;
+  }
+}
+@media (max-width: 1150px) and (min-width: 831px) {
+  nav {
+    gap: 16px;
+  }
+  nav button {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .profile .progress span {
+    display: none;
+  }
+}
+@media (max-width: 735px) {
+  nav button svg {
+    display: none;
+  }
+  .desk:has(.electric) {
+    min-height: 630px;
+    height: 84vh;
+  }
+  .shop .right {
+    min-height: 40vh;
+  }
+}
+@container (max-width:610px) {
+  .scopeTitle {
+    padding-inline: 8px;
+  }
+  .scopeTitle b {
+    font-size: 11px;
+  }
+  .bank0 {
+    left: 5px;
+  }
+  .bank1 {
+    right: 5px;
+  }
+  .electric .pinLabel {
+    font-size: 11px;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .dial,
+  .meterKeys > div {
+    gap: 4px;
+  }
+  .meterDock {
+    padding-inline: 6px;
+  }
+  .meterLCD {
+    min-width: 110px;
+    padding: 7px;
+  }
+  .meterKeys button,
+  .measureAction button,
+  .elTools button {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  .elTools {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .readInfo {
+    font-size: 11px;
+  }
+}
+@container (max-width:490px) {
+  .elTools button svg {
+    display: none;
+  }
+  .elTools button[aria-label] svg {
+    display: inline;
+  }
+  .dial {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .meterKeys {
+    grid-column: 1/3;
+    grid-row: 2;
+  }
+  .meterLCD {
+    padding: 4px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 175px;
+  }
+  .meterLCD small {
+    font-size: 9px;
+  }
+  .measureAction {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  .measureAction button.capture {
+    height: 32px;
+    width: 100%;
+  }
+  .scopeTitle button {
+    font-size: 10px;
+    padding-inline: 3px;
+  }
+  .scopeTitle button:not(:first-child) {
+    display: none;
+  }
+  .scopeTitle b {
+    font-size: 10px;
+  }
+  .orbitHelp {
+    display: none;
+  }
+}

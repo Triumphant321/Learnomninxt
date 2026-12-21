@@ -1,25 +1,25 @@
-import { useState, useRef, useEffect, type PointerEvent as PE } from 'react'
+import { useState, useEffect, type PointerEvent as PE } from 'react'
 import {
   CircleCheck,
   TriangleAlert,
-  MoveRight,
   MousePointerClick,
   ChevronRight,
   Check,
-  Unplug,
   Radio,
   ShieldCheck,
   RotateCcw,
   Power,
   RotateCw,
-  Cable,
-  Activity,
 } from 'lucide-react'
 import { course, built, mix, type Step } from './course'
 import { models, Scene, Thumb } from './Scene'
 import { axes } from './model'
 import { Panel } from './Panels'
+import { Electrical } from './Electrical'
+import type { Lead } from './circuit'
 type TaskProps = {
+  wires: Lead[]
+  saveWires: (w: Lead[]) => void
   index: number
   done: number[]
   complete: (n?: number) => void
@@ -45,11 +45,10 @@ export function Task(t: TaskProps) {
       t.complete(n)
     },
   }
+  if (s.kind === 'wire' || s.kind === 'meter') return <Electrical {...t} save={t.saveWires} />
   const Component = {
     place: Place,
-    wire: Wiring,
     check: Quiz,
-    meter: Meter,
     radio: Transmitter,
     motors: Motors,
     imu: IMU,
@@ -65,7 +64,7 @@ export function Task(t: TaskProps) {
           <span>×</span>
         </button>
       )}
-      {t.finished && s.kind !== 'place' && s.kind !== 'wire' && s.kind !== 'check' && (
+      {t.finished && s.kind !== 'place' && s.kind !== 'check' && (
         <div className="pass">
           <CircleCheck />
           练习通过
@@ -74,9 +73,21 @@ export function Task(t: TaskProps) {
     </div>
   )
 }
-function Place({ s, index, done, complete, fail, clear, guide, finished }: Props) {
+function Place({ wires, s, index, done, complete, fail, clear, guide, finished }: Props) {
   const [choice, set] = useState('')
   const targets = s.ids.slice(done.length)
+  const dragId =
+    choice === s.choices![0]
+      ? targets[0]
+      : /接收/.test(choice)
+        ? 'rx'
+        : /上板/.test(choice)
+          ? 'deck'
+          : /飞控/.test(choice)
+            ? 'fc'
+            : /支柱/.test(choice)
+              ? 'post0'
+              : 'm0s0'
   const pick = (c: string) => {
     set(c)
     clear()
@@ -90,7 +101,7 @@ function Place({ s, index, done, complete, fail, clear, guide, finished }: Props
       return fail(
         targets.includes(id)
           ? '先装当前编号 1，再按交叉顺序继续。'
-          : '这个位置已有零件。请对准橙色虚线圈。',
+          : '请对准橙色安装位，出现绿色吸附提示后松开。',
       )
     complete()
   }
@@ -100,6 +111,8 @@ function Place({ s, index, done, complete, fail, clear, guide, finished }: Props
       <Scene
         installed={[...built(index), ...s.ids.slice(0, done.length)]}
         targets={targets}
+        wires={wires}
+        dragId={dragId}
         onPlace={place}
       />
       <div className="tray">
@@ -116,6 +129,9 @@ function Place({ s, index, done, complete, fail, clear, guide, finished }: Props
               className={choice === c ? 'picked' : ''}
               onDragStart={(e) => {
                 e.dataTransfer.setData('text/plain', c)
+                const ghost = document.createElement('canvas')
+                ghost.width = ghost.height = 1
+                e.dataTransfer.setDragImage(ghost, 0, 0)
                 pick(c)
               }}
               onClick={() => pick(c)}
@@ -208,381 +224,13 @@ function Quiz({ s, index, done, complete, fail, finished, guide, clear }: Props)
     </div>
   )
 }
-function Wiring({ s, index, done, complete, clear, fail, guide, finished }: Props) {
-  const left = s.pairs!,
-    right = mix([...left.map((p) => p[1]), ...s.extra!], index * 134)
-  const [show, setShow] = useState(false)
-  const [pin, setPin] = useState(-1),
-    [pointer, move] = useState<[number, number] | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  const start = (i: number) => {
-    clear()
-    setPin(i)
-  }
-  const end = (v: string, i = pin) => {
-    move(null)
-    if (i < 0) return fail('先选左边的起点。')
-    const [a, b] = left[i]
-    if (b !== v) {
-      if (/BAT|GND|5V|12V|−|\+|VIN/.test(v + a))
-        fail('电源或极性错误，禁止上电。' + a + ' 应接 ' + b + '，请核对电压域与正负极。')
-      else if (a.startsWith('相线'))
-        fail('练习按同组同字母记录。' + a + ' → ' + b + '。三相换序会影响旋向，不能跨电机组。')
-      else fail(a + ' 与 ' + v + ' 功能不符。请查信号方向和通道，目标为 ' + b + '。')
-      return
-    }
-    complete(i)
-    setPin(-1)
-  }
-  const y = (i: number, n: number) => ((i + 0.5) * 100) / n
-  const color = (name: string) =>
-    /GND|负|−/.test(name)
-      ? '#343b46'
-      : /5V|BAT|\+|正/.test(name)
-        ? '#ea503b'
-        : /Curr/.test(name)
-          ? '#af75cf'
-          : '#2686bc'
-  function drag(e: PE<HTMLButtonElement>, i: number) {
-    e.currentTarget.setPointerCapture(e.pointerId)
-    start(i)
-    const box = ref.current!.getBoundingClientRect()
-    e.currentTarget.onpointermove = (ev: PointerEvent) => {
-      if (ev.buttons)
-        move([((ev.clientX - box.left) * 100) / box.width, ((ev.clientY - box.top) * 100) / box.height])
-    }
-  }
-  function release(e: PE<HTMLButtonElement>, i: number) {
-    e.currentTarget.onpointermove = null
-    move(null)
-    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-end]')
-    if (el) end(el.dataset.end!, i)
-  }
-  const wireIds = s.ids.length === left.length ? done.map((i) => s.ids[i]) : finished ? s.ids : []
-  const onMachine = [...built(index), ...wireIds]
-  const nextWire =
-    s.ids.length === left.length
-      ? pin >= 0
-        ? [s.ids[pin]]
-        : s.ids.filter((_, i) => !done.includes(i))
-      : finished
-        ? []
-        : s.ids
-  if (show)
-    return (
-      <>
-        <Scene installed={onMachine} targets={nextWire} />
-        <div className="tray">
-          <div className="row">
-            <strong>{!nextWire.length ? '机身位置参考' : '橙色为待接线束'}</strong>
-            <button className="compact" onClick={() => setShow(false)}>
-              返回接线板
-            </button>
-          </div>
-          <p className="hint">拖动旋转检查走线与干涉。此图仅展示路径，实际针序以两端厂图为准。</p>
-        </div>
-      </>
-    )
-  return (
-    <div className="work">
-      <div className="card board">
-        <div className="row">
-          <strong>
-            <Cable />
-            {s.ends![0]}
-          </strong>
-          <strong>{s.ends![1]}</strong>
-        </div>
-        <div
-          className="wiregrid"
-          ref={ref}
-          style={{ height: Math.max(154, Math.min(420, right.length * 51)) }}
-        >
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-            {[...done, ...(pin !== -1 && pointer ? [pin] : [])].map((i) => {
-              const y1 = y(i, left.length),
-                [x2, y2] =
-                  i === pin && pointer ? pointer : [68, y(right.indexOf(left[i][1]), right.length)]
-              return (
-                <path
-                  key={i}
-                  d={'M32 ' + y1 + ' C51 ' + y1 + ' 49 ' + y2 + ' ' + x2 + ' ' + y2}
-                  stroke={color(left[i][0])}
-                  strokeWidth="3.2"
-                  fill="none"
-                  vectorEffect="non-scaling-stroke"
-                />
-              )
-            })}
-          </svg>
-          <div>
-            {left.map(([a], i) => (
-              <button
-                key={i}
-                disabled={done.includes(i)}
-                className={pin === i ? 'pin selected' : 'pin'}
-                onPointerDown={(e) => drag(e, i)}
-                onPointerUp={(e) => release(e, i)}
-                onPointerCancel={() => move(null)}
-                onClick={(e) => {
-                  if (e.detail === 0) start(i)
-                }}
-              >
-                {a}
-                <i />
-              </button>
-            ))}
-          </div>
-          <div>
-            {right.map((b) => (
-              <button
-                key={b}
-                className={'pin ' + (guide && pin !== -1 && left[pin][1] === b ? 'target' : '')}
-                data-end={b}
-                onClick={() => end(b)}
-                disabled={done.some((i) => left[i][1] === b)}
-              >
-                <i />
-                {b}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="lineInfo">
-          {finished ? (
-            <>
-              <CircleCheck />
-              线序核对通过
-            </>
-          ) : pin === -1 ? (
-            <>
-              <Unplug />
-              选择左侧端子开始连线
-            </>
-          ) : (
-            <>
-              {left[pin][0]}
-              <MoveRight />
-              {guide ? left[pin][1] : '选择右侧端子'}
-            </>
-          )}
-        </div>
-        <button
-          className="compact wireView"
-          onClick={() => {
-            clear()
-            setShow(true)
-          }}
-        >
-          查看机身位置 <ChevronRight size={14} />
-        </button>
-      </div>
-    </div>
-  )
-}
-export const scenarios: Record<string, [string, string, string, string, string, string, string, string]> =
-  {
-    zero: [
-      'V⎓',
-      'BAT−',
-      'BAT+',
-      '0.00 V',
-      '已无残压，再切通断档',
-      '立即接电池',
-      '电压归零只说明当前无残压，还要排查短路。',
-      '机侧 · 已断供',
-    ],
-    line: [
-      '通断',
-      'XT60 +',
-      'BAT+',
-      '0.18 Ω · 响',
-      '同一路径导通，继续查负线和极间',
-      '正负极短路',
-      '同一根线两端应低阻，极间测试是另一个项目。',
-      '机侧 · 已验无电',
-    ],
-    short: [
-      '通断',
-      'BAT−',
-      'BAT+',
-      '0.12 Ω · 持续响',
-      '停工，隔离并排查焊桥',
-      '当作电容短暂充电',
-      '持续低阻按疑似短路处理，绝对不能接电。',
-      '故障样本 · 已验无电',
-    ],
-    open: [
-      '通断',
-      'BAT−',
-      'BAT+',
-      '短响 → OL',
-      '未见持续低阻，继续核对极性',
-      '直接上桨',
-      'OL 不能证明极性正确，也不能证明带载安全。',
-      '返修样本 · 已验无电',
-    ],
-    rail: [
-      'V⎓',
-      'GND',
-      'RC 5V',
-      '5.01 V',
-      '与示例 5V 相符，断电复核后接入',
-      '改接 12V',
-      '核对外设允许范围。12V 可能烧毁 5V 外设。',
-      '限流中 · RC 转接板',
-    ],
-    bec: [
-      'V⎓',
-      'OUT−',
-      'OUT+',
-      '12.02 V',
-      '正向约 12 V，仍要带载复测',
-      '接收机可用这个电压',
-      '本例是载板电源，不能当成接收机供电。',
-      '限流中 · 稳压输出',
-    ],
-    pack: [
-      'V⎓',
-      '电池 −',
-      '电池 +',
-      '22.84 V',
-      '记录实测值，另查各节',
-      '每节一定都健康',
-      '总压不能说明单节一致性。',
-      '带电样本 · 保护转接板',
-    ],
-  }
-function Meter({ s, guide, complete, fail, finished, clear }: Props) {
-  const [mode, black, red, value, ok, no, why, desc] = scenarios[s.case!]
-  const [jack, j] = useState(finished ? 'VΩ' : ''),
-    [range, r] = useState(finished ? mode : ''),
-    [b, putB] = useState(finished ? black : ''),
-    [a, putA] = useState(finished ? red : '')
-  const ready = range === mode && jack === 'VΩ' && a === red && b === black
-  const point = (name: string) => {
-    if (jack !== 'VΩ' || range !== mode)
-      return fail('先确认表笔插孔与量程。黑笔固定在 COM，红笔应在 VΩ。')
-    if (!b) {
-      if (mode === 'V⎓' && name === red) return fail('先把黑笔放到负极或参考地，否则可能读到负电压。')
-      if (![black, red].includes(name)) return fail('选到无关的测试点，请核对测量对象。')
-      putB(name)
-    } else if (b === name) return fail('两支笔接在同一点无法完成本次检查。')
-    else if (name === (b === black ? red : black)) {
-      putA(red)
-      putB(black)
-    } else return fail('不是这组测点。先确定要比较的两端。')
-    clear()
-  }
-  const reset = () => {
-    j('')
-    r('')
-    putA('')
-    putB('')
-    clear()
-  }
-  return (
-    <div className="work">
-      <div className="card meterBox">
-        <div className="row">
-          <strong>
-            <Activity />
-            数字万用表
-          </strong>
-          <button onClick={reset} className="icon" disabled={finished}>
-            <RotateCcw size={16} />
-          </button>
-        </div>
-        <div className="bench">
-          <div className="dmm">
-            <div className="lcd">{ready ? value : range || 'OFF'}</div>
-            <div>
-              {['V⎓', '通断', 'A⎓'].map((m) => (
-                <button
-                  className={range === m ? 'sel' : ''}
-                  key={m}
-                  disabled={finished}
-                  onClick={() => {
-                    if (m !== mode)
-                      return fail(
-                        m === 'A⎓'
-                          ? '禁止用电流档并联跨接电源，会短路。'
-                          : m === '通断'
-                            ? '必须先断电、放电并验证无残压，不能带电测通断。'
-                            : '这一步已验无电，需判断线路是否连通。',
-                      )
-                    clear()
-                    r(m)
-                  }}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-            <div className="jacks">
-              {['10A', 'COM', 'VΩ'].map((m) => (
-                <button
-                  disabled={finished || m === 'COM'}
-                  key={m}
-                  onClick={() => {
-                    if (m === '10A')
-                      return fail('红笔误插电流孔，可能造成短路。先断开表笔，再改用 VΩ 孔。')
-                    j(m)
-                    clear()
-                  }}
-                >
-                  <i className={m === 'COM' ? 'black' : jack === m ? 'red' : ''} />
-                  {m}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="testpoints">
-            <small>{desc}</small>
-            {[black, red, '其他焊盘'].map((n) => (
-              <button
-                key={n}
-                className={b === n ? 'black' : a === n ? 'red' : ''}
-                disabled={finished || ready}
-                onClick={() => point(n)}
-              >
-                <i />
-                {n} {b === n ? '黑笔' : a === n ? '红笔' : ''}
-              </button>
-            ))}
-          </div>
-        </div>
-        {!ready ? (
-          <div className="lineInfo">
-            {!jack ? '黑笔已在 COM，选择红笔插孔' : !range ? '选择档位' : !b ? '放置黑笔' : '放置红笔'}
-            {guide ? ' · ' + (!jack ? 'VΩ' : !range ? mode : !b ? black : b === black ? red : black) : ''}
-          </div>
-        ) : (
-          <>
-            <small>模拟读数，如何判断？</small>
-            {mix([ok, no], s.title.length * 971).map((v) => (
-              <button
-                key={v}
-                disabled={finished}
-                className={'answer ' + (finished && v === ok ? 'correct' : '')}
-                onClick={() => (v === ok ? complete() : fail(why))}
-              >
-                {v}
-              </button>
-            ))}
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-function IMU({ index, done, complete, finished, fail, clear }: Props) {
+function IMU({ wires, index, done, complete, finished, fail, clear }: Props) {
   const [pose, set] = useState(0)
   const poses = ['水平正放', '倒置', '机头向下', '机头向上', '左侧朝下', '右侧朝下']
   const n = done.length
   return (
     <>
-      <Scene installed={built(index)} pose={pose} />
+      <Scene installed={built(index)} pose={pose} wires={wires} />
       <div className="tray">
         <strong>{finished ? '六面采集完成' : '目标 · ' + poses[n] + '　　当前 · ' + poses[pose]}</strong>
         <div className="poses">

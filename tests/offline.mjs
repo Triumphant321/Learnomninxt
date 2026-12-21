@@ -1,5 +1,6 @@
 // Run against the release artifact in an isolated, offline test context.
 import { chromium, expect } from '@playwright/test'
+import { currentArea, targets } from '../src/circuit.ts'
 import { course, total } from '../src/course.ts'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -27,14 +28,15 @@ const alert = async () => {
   await loc('.warning').click()
 }
 const wait = async (selector) => expect(loc(selector)).toBeVisible()
+const pin = (id) => loc('[data-labelpin="' + id + '"]')
 const samples = {
-  zero: ['V⎓', 'BAT−', 'BAT+', /已无残压/],
-  line: ['通断', 'XT60 +', 'BAT+', /同一路径/],
-  short: ['通断', 'BAT−', 'BAT+', /停工/],
-  open: ['通断', 'BAT−', 'BAT+', /未见/],
-  rail: ['V⎓', 'GND', 'RC 5V', /与示例/],
-  bec: ['V⎓', 'OUT−', 'OUT+', /正向约/],
-  pack: ['V⎓', '电池 −', '电池 +', /记录实测值/],
+  zero: /已无残压/,
+  line: /同一路径/,
+  short: /停工/,
+  open: /未见/,
+  rail: /与示例/,
+  bec: /正向约/,
+  pack: /记录实测值/,
 }
 try {
   await page.goto(pathToFileURL(resolve('../OmniNxt Stereo.html')).href)
@@ -140,18 +142,21 @@ try {
         }
       }
     } else if (s.kind === 'wire') {
-      const from = loc('.wiregrid>div').first(),
-        to = loc('.wiregrid>div').last()
+      const g = currentArea(i)
       if (i === 29) {
-        await click('GND', from)
-        await click('VBAT', to)
-        await alert()
+        await pin('E0').click()
+        await pin('F1').click()
+        await click('限流供电')
+        await expect(loc('.elAdvice')).toHaveAttribute('role', 'alert')
+        await click('拆线')
+        await pin('E0').click()
+        await click('接线')
       }
-      for (const [a, b] of s.pairs) {
-        if (i === 15) await from.getByText(a, { exact: true }).dragTo(to.getByText(b, { exact: true }))
+      for (const e of g.expected) {
+        if (i === 15) await pin(e.a).dragTo(pin(e.b))
         else {
-          await click(a, from)
-          await click(b, to)
+          await pin(e.a).click()
+          await pin(e.b).click()
         }
       }
       if (i === 29) {
@@ -160,24 +165,30 @@ try {
         await click('翻到背面')
         await click('TEL2')
         await page.keyboard.press('Escape')
-        await click('查看机身位置')
-        await wait('.scene canvas')
-        await click('返回接线板')
+        await click('机身透视')
+        await wait('.scope canvas')
+        await shot('installed')
+        await click('局部特写')
       }
     } else if (s.kind === 'meter') {
-      const [mode, a, b, choice] = samples[s.case]
+      const [mode, a, b] = targets[s.case]
       if (s.case === 'rail') {
         await click('10A')
-        await alert()
-        await click('通断')
-        await alert()
+        await expect(loc('.elAdvice')).toContainText('短路')
       }
       await click('VΩ')
+      if (s.case === 'open') {
+        await click('拆线')
+        await pin('B+').click()
+        await loc('.miniPop button').filter({ hasText: 'BAT+ ↔ BAT−' }).click()
+      }
       await click(mode)
-      await click(a)
-      await click(b)
+      if (['rail', 'bec'].includes(s.case)) await click('限流供电')
+      await pin(a).click()
+      await pin(b).click()
       if (s.case === 'short') await shot('short')
-      await match(choice, loc('.meterBox'))
+      await click('记录读数')
+      await match(samples[s.case], loc('.quizPop'))
     } else if (s.kind === 'imu') {
       for (const pose of ['水平正放', '倒置', '机头向下', '机头向上', '左侧朝下', '右侧朝下']) {
         await click(pose)

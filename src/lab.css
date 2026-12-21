@@ -315,166 +315,12 @@
   color: #188065;
   pointer-events: none;
 }
-.board strong {
-  font-size: 13px;
-}
-.wiregrid {
-  display: flex;
-  justify-content: space-between;
-  position: relative;
-  margin: 18px 0;
-  background: #f6f8fa;
-  border-radius: 10px;
-}
-.wiregrid > svg {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  inset: 0;
-  pointer-events: none;
-}
-.wiregrid > div {
-  width: 32%;
-  display: flex;
-  justify-content: space-around;
-  flex-direction: column;
-}
-.pin {
-  touch-action: none;
-  border: 1px solid #cfd7e2;
-  background: white;
-  font:
-    600 13px/1.2 'Segoe UI',
-    sans-serif;
-  border-radius: 7px;
-  height: 36px;
-  justify-content: space-between;
-  padding: 0 10px;
-  position: relative;
-  cursor: crosshair;
-}
-.pin i,
-.testpoints i {
-  width: 11px;
-  height: 11px;
-  background: #7e8995;
-  border-radius: 50%;
-  border: 2px solid white;
-  box-shadow: 0 0 0 1px #bac3cf;
-  flex-shrink: 0;
-}
-.pin.selected,
-.pin.target {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: #fff6ef;
-}
-.pin.selected i,
-.pin.target i {
-  background: var(--accent);
-}
-.pin:disabled {
-  opacity: 1;
-  color: var(--green);
-  border-color: #b9dbcd;
-}
-.pin:disabled i {
-  background: var(--green);
-}
-.lineInfo {
-  justify-content: center;
-  text-align: center;
-  gap: 9px;
-  padding: 12px;
-  background: #f3f5f8;
-  border-radius: 8px;
-  font-size: 13px;
-  color: #6b7583;
-}
-.lineInfo svg {
-  width: 16px;
-  height: 16px;
-}
-.bench,
 .sticks {
   display: flex;
   gap: 8%;
   align-items: center;
   justify-content: center;
   margin: 22px 0;
-}
-.dmm {
-  width: 54%;
-  max-width: 244px;
-  padding: 16px 12px;
-  box-shadow:
-    0 8px 10px #1e243321,
-    inset 0 -4px 0 #0001;
-  background: #313840;
-  border: 7px solid #ffb42c;
-  border-radius: 21px;
-}
-.dmm .lcd {
-  border-radius: 7px;
-  text-align: right;
-  font:
-    600 clamp(14px, 1.25vw, 21px)/2.8 Consolas,
-    monospace;
-  background: #ccdac4;
-  color: #273329;
-  padding: 6px 10px;
-  box-shadow: inset 0 2px 6px #0003;
-}
-.dmm > div:not(.lcd) {
-  display: flex;
-  margin: 20px 0 4px;
-  gap: 6px;
-}
-.dmm button {
-  color: white;
-  background: #454e5a;
-  font-size: 12px;
-  flex: 1;
-  flex-direction: column;
-  padding: 8px 1px;
-  border-radius: 6px;
-}
-.dmm button.sel {
-  color: #292e35;
-  background: #ffbd46;
-}
-.dmm .jacks button {
-  background: none;
-  opacity: 1;
-  font-family: Consolas;
-}
-.jacks button i {
-  width: 22px;
-  height: 22px;
-  background: #111921;
-  border: 3px solid #b6c0c8;
-  border-radius: 50%;
-}
-.jacks i.red,
-.testpoints .red i {
-  background: #e43e35;
-}
-.jacks i.black,
-.testpoints .black i {
-  background: black;
-  border-color: #757f8c;
-}
-.testpoints {
-  display: grid;
-  gap: 10px;
-  flex: 1;
-}
-.testpoints button {
-  border: 1px solid #dbe0e4;
-  border-radius: 7px;
-  padding: 9px 5px;
-  line-height: 1.25;
-  font-size: 13px;
 }
 .sticks {
   background: #2e3641;
@@ -872,15 +718,8 @@
   .card {
     padding: 12px;
   }
-  .pin {
-    padding: 0 4px;
-    font-size: 11px;
-  }
   .station.place .tray img {
     display: none;
-  }
-  .bench {
-    gap: 4%;
   }
 }
 @media (max-width: 735px) {
@@ -978,12 +817,6 @@
   }
   .station.imu .tray .poses button {
     min-height: 27px !important;
-  }
-  .dmm {
-    padding: 10px;
-  }
-  .pin {
-    padding: 0 6px;
   }
   .profile .progress span {
     display: none;
