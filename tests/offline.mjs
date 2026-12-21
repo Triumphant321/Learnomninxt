@@ -35,6 +35,23 @@ try{
   await expect(loc('.trainRight .primary')).toBeDisabled()
   if(s.kind==='check'){
    if(i===0){await click(s.checks[0][2]);await alert()}
+   const select=(name,val)=>page.getByLabel(name,{exact:true}).selectOption(val)
+   if(s.lab==='firmware'){await click('模拟备份参数');await click('连接 USB');await alert();await click('断开动力电池');await click('连接 USB');await select('板型目标','hkust_nxt-dual');await click('模拟更新与重启')}
+   if(s.lab==='orientation'){await select('Airframe','Quadrotor X');await click('保存机架并重启');await select('板方向','无旋转');await click('核对机头方向')}
+   if(s.lab==='power'){await page.getByLabel('实测电压').fill('22.84');await click('应用电压校准');await click('电压误差符合本题范围')}
+   if(s.lab==='bind'){
+    await click('开遥控器');await click('接收机供电');await shot('receiver')
+    await loc('.receiver button').click({delay:1170})
+    await loc('.receiver button').dblclick({delay:67})
+    await wait('.bound')
+   }
+   if(s.lab==='loss'){for(const name of ['安全档','模式 B','模式 C','模拟遥控断链','恢复模拟信号'])await click(name)
+    await select('故障处理','报告失联状态');await click('保存并重测');await click('模拟遥控断链');await click('恢复信号，核对安全档')}
+   if(s.lab==='output'){await select('输出协议','DShot300');await select('PWM3 · 左前','Motor 3');await select('PWM4 · 右后','Motor 4');await shot('output');await click('保存输出映射')
+    for(const box of await loc('.flag input').all())await box.check()
+    await click('检查点测条件')
+   }
+   if(s.lab==='serial'){await select('PX4 端口','TELEM2');await select('UART4 波特率','115200');await select('适配器波特率','115200');await click('模拟重启并连线');await click('请求 IMU 数据流');await click('核验消息')}
    for(const [,answer] of s.checks)await click(answer)
   }else if(s.kind==='place'){
    if(i===5){await shot('bolt');await click(s.choices[1]);await click('安装位 1');await alert()}

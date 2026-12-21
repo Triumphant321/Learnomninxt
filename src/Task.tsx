@@ -3,6 +3,7 @@ import {CircleCheck,TriangleAlert,MoveRight,MousePointerClick,ChevronRight,Check
 import {course,built,mix,type Step} from './course'
 import {models,Scene,Thumb} from './Scene'
 import {axes} from './model'
+import {Panel} from './Panels'
 type TaskProps={index:number,done:number[],complete:(n?:number)=>void,log:(s:string)=>void,guide:boolean,finished:boolean}
 type Props=TaskProps&{s:Step,fail:(s:string)=>void,clear:()=>void}
 export function Task(t:TaskProps){
@@ -38,10 +39,11 @@ function Place({s,index,done,complete,fail,clear,guide,finished}:Props){
  {!finished&&<button aria-label="精确安装" className="exact" onClick={()=>place(targets[0])}><MousePointerClick size={14}/>{guide?'小件难点中？':'辅助操作'} 精确安装第 {done.length+1} 件</button>}
  </div></>
 }
-function Quiz({s,index,done,complete,fail,finished}:Props){
- const c=s.checks!,n=Math.min(c.length-1,done.length),[q,ok,no,why]=c[n]
+function Quiz({s,index,done,complete,fail,finished,guide,clear}:Props){
+ if(done.length<(s.practiceUnits||0))return <Panel {...{s,done,guide,complete,fail,clear}}/>
+ const c=s.checks!,n=Math.min(c.length-1,done.length-(s.practiceUnits||0)),[q,ok,no,why]=c[n]
  return <div className="work"><div className="card quizCard"><div className="eyebrow"><ShieldCheck/> {s.tool}</div>
- {finished?<><h2>检查完成</h2>{c.map(([q,answer,,why])=><div key={q} className="review"><strong><Check/>{answer}</strong><p>{why}</p></div>)}</>:<><div className="miniSteps">{c.map((_,i)=><i className={i<=n?'lit':''} key={i}/>)}</div><small>核对 {n+1} / {c.length}</small>
+ {finished?<><h2>检查完成</h2>{c.map(([q,answer,,why])=><div key={q} className="review"><strong><Check/>{answer}</strong><p>{why}</p></div>)}</>:<>{s.lab==='bind'&&<div className="bound"><i/>R12DSM　·　蓝紫灯　·　SBUS 已连接</div>}<div className="miniSteps">{c.map((_,i)=><i className={i<=n?'lit':''} key={i}/>)}</div><small>核对 {n+1} / {c.length}</small>
  <h2>{q}</h2>{mix([ok,no],index*2317+n*1641).map(a=><button key={a} className="answer" onClick={()=>a===ok?complete():fail(why)}>{a}<ChevronRight/></button>)}
  {n>0&&<p className="hint">上一项　{c[n-1][3]}</p>}</>}
  </div></div>
@@ -97,7 +99,7 @@ export const scenarios:Record<string,[string,string,string,string,string,string,
 }
 function Meter({s,guide,complete,fail,finished,clear}:Props){
  const [mode,black,red,value,ok,no,why,desc]=scenarios[s.case!]
- const [jack,j]=useState(''),[range,r]=useState(''),[b,putB]=useState(''),[a,putA]=useState('')
+ const [jack,j]=useState(finished?'VΩ':''),[range,r]=useState(finished?mode:''),[b,putB]=useState(finished?black:''),[a,putA]=useState(finished?red:'')
  const ready=range===mode&&jack==='VΩ'&&a===red&&b===black
  const point=(name:string)=>{
   if(jack!=='VΩ'||range!==mode)return fail('先确认表笔插孔与量程。黑笔固定在 COM，红笔应在 VΩ。')

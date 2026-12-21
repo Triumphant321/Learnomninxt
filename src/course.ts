@@ -1,7 +1,7 @@
 export type Pair=[string,string,string?]
 export type Check=[string,string,string,string,string?]
 export type Step={
- group:string,title:string,detail:string,tool:string,src:string,kind:'place'|'wire'|'check'|'meter'|'radio'|'motors'|'imu'|'vision',
+ lab?:string,practiceUnits?:number,group:string,title:string,detail:string,tool:string,src:string,kind:'place'|'wire'|'check'|'meter'|'radio'|'motors'|'imu'|'vision',
  ids:string[],labels?:string[],choices?:string[],reason?:string,
  pairs?:Pair[],ends?:[string,string],checks?:Check[],case?:string,extra?:string[],focus?:string,unit:number
 }
@@ -137,6 +137,20 @@ for(let i=0;i<4;i++){
 }
 check('台架复盘','检查所有锁固、桨尖净空、视场、线束应力与重心。课程至此不再上电。任何返工均须断供并拆桨。真实首飞需由有经验人员在合规安全场地另行组织。','日志 · 复核表','safety',
 ['通过课程代表什么？','完成模拟训练，实物还需逐项复核','实机可以直接起飞','接线、结构强度、射频距离、供电裕度、定位与真实失联行为仍需另验。'])
+// These interactive drills precede their debrief questions. Step order remains stable.
+const labs:Record<string,[string,number]>={
+ '识别固件和板型':['firmware',3],
+ '选择机架与方向':['orientation',2],
+ '校准电源监测':['power',2],
+ '创建模型并对频':['bind',4],
+ '模式开关与失联':['loss',5],
+ '分配电机输出':['output',2],
+ '建立机载数据链':['serial',2],
+}
+for(const s of course){
+ const entry=labs[s.title]; if(!entry)continue
+ const [lab,n]=entry;s.lab=lab;s.practiceUnits=n;s.unit+=n
+}
 export const chapters=Array.from(new Set(course.map(s=>s.group)))
 export const total=course.reduce((n,s)=>n+s.unit,0)
 export const completed=(i:number)=>course.slice(0,i).reduce((n,s)=>n+s.unit,0)
