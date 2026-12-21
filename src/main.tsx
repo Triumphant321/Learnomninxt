@@ -1,0 +1,117 @@
+import {useState,useEffect,useRef} from 'react'
+import {createRoot} from 'react-dom/client'
+import {Box,Boxes,BookOpen,Search,ChevronDown,ChevronRight,ArrowRight,ArrowLeft,Check,Settings2,BookMarked,CircleHelp,X,ExternalLink,TriangleAlert,Lightbulb,RotateCcw,Undo2,ShieldCheck,Monitor,Layers,Compass,Download,Upload,Bookmark,Menu,Wrench,FileText,LockKeyholeOpen,Info,GraduationCap,SlidersHorizontal} from 'lucide-react'
+import {groups,parts,byId,sources} from './parts'
+import {course,debugStart,total,completed,mix,chapters,built} from './course'
+import {Scene,Thumb,initScene,models} from './Scene'
+import {Task} from './Task'
+import './style.css'
+import './lab.css'
+const pages=['部件图鉴','装配工位','调试实验室','学习手册']
+const icons=[Box,Wrench,SlidersHorizontal,BookOpen]
+const fmt=(n:number)=>String(n).padStart(2,'0')
+const key='omninxt-class-1'
+type RecordData={version:1,index:number,done:number[],learned:string[],log:string[],notes:Record<string,string>,guide:boolean}
+const fresh:RecordData={version:1,index:0,done:[],learned:[],log:[],notes:{},guide:true}
+function validate(v:RecordData):RecordData{
+ if(v.version!==1||!Number.isInteger(v.index)||v.index<0||v.index>course.length||!Array.isArray(v.done)||!v.done.every((n,i)=>Number.isInteger(n)&&n>=0&&n<(course[v.index]?.unit||0)&&v.done.indexOf(n)===i&&(course[v.index]?.kind==='wire'||n===i))||!Array.isArray(v.learned)||v.learned.some(s=>!parts.find(p=>p.id===s))||!Array.isArray(v.log)||v.log.some(s=>typeof s!=='string')||!v.notes||typeof v.notes!=='object'||Object.values(v.notes).some(s=>typeof s!=='string'))throw Error()
+ return {...fresh,...v,guide:!!v.guide}
+}
+function restore(){try{return validate(JSON.parse(localStorage.getItem(key)||'null'))}catch{return fresh}}
+function Link({id}:{id:string}){const [name,url]=sources[id];return <a href={url} target="_blank" rel="noreferrer">{name}<ExternalLink size={13}/></a>}
+const logo=<svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#fe601f"/><g stroke="white" strokeWidth="2.1"><path d="M11 11 25 25 M25 11 11 25"/>{[10.6,25.4].map(i=>[10.6,25.4].map(j=><circle key={i+'-'+j} cx={i} cy={j} r="4.15"/>))}</g><rect x="14" y="14" width="8" height="8" rx="2" fill="white"/></svg>
+function App(){
+ const [save,setSave]=useState<RecordData>(restore),[page,setPage]=useState(0),[part,setPart]=useState('cam'),[tab,setTab]=useState(0),[query,setQuery]=useState(''),[fold,setFold]=useState<string[]>([]),[modal,setModal]=useState(''),[practice,setPractice]=useState<number|null>(null),[temp,setTemp]=useState<number[]>([]),[incorrect,setIncorrect]=useState(false),[notice,setNotice]=useState(''),[sidebar,setSidebar]=useState(false),[manual,setManual]=useState(0),[stored,setStored]=useState(true),[reset,setReset]=useState(0)
+ const input=useRef<HTMLInputElement>(null)
+ const index=practice??save.index,lesson=course[index],done=practice===null?save.done:temp,finished=lesson&&done.length===lesson.unit
+ const p=byId[part],test=save.learned.includes(part),count=completed(save.index)+save.done.length
+ const percent=Math.floor(100*count/total)
+ const update=(data:Partial<RecordData>)=>setSave(s=>({...s,...data}))
+ const log=(msg:string)=>setSave(s=>({...s,log:[new Date().toLocaleString()+'  '+msg,...s.log].slice(0,500)}))
+ const record=(d:number[])=>practice===null?update({done:d}):setTemp(d)
+ const complete=(n=done.length)=>{if(!done.includes(n)&&n<lesson.unit){record([...done,n]);if(done.length+1===lesson.unit)log((practice===null?'通过 ':'单练 ')+fmt(index+1)+' '+lesson.title)}}
+ const go=(i:number)=>{if(i===save.index){setPractice(null)}else{setPractice(i);setTemp([])}setPage(i<debugStart?1:2);setSidebar(false);setModal('');setReset(n=>n+1)}
+ const next=()=>{if(practice===null){update({index:index+1,done:[]});setPage(index+1<debugStart?1:2)}else if(index+1<course.length)go(index+1);else go(save.index)}
+ const nav=(n:number)=>{setSidebar(false);setModal('');if(n===1||n===2){if(n===1)go(save.index<debugStart?save.index:0);else go(save.index>=debugStart?save.index:debugStart)}else setPage(n)}
+ const select=(id:string)=>{setPart(id);setTab(0);setIncorrect(false);setSidebar(false);setPage(0);setFold(f=>f.filter(t=>!groups.find(g=>g.title===t)?.parts.find(x=>x.id===id)))}
+ useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(save));setStored(true)}catch{setStored(false)}},[save])
+ useEffect(()=>{document.querySelector('.detailScroll')?.scrollTo(0,0);if(!query)document.querySelector('.partRow.selected')?.scrollIntoView({block:'nearest'})},[part,tab,page])
+ useEffect(()=>{document.querySelector('.lessonRow.current')?.scrollIntoView({block:'nearest'});document.querySelector('.instruction')?.scrollTo(0,0)},[index,page])
+ useEffect(()=>{if(notice){let t=setTimeout(()=>setNotice(''),3300);return()=>clearTimeout(t)}},[notice])
+ useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){setModal('');setSidebar(false)}};window.addEventListener('keydown',esc);return()=>window.removeEventListener('keydown',esc)},[])
+ const exportSave=()=>{const a=document.createElement('a');a.download='StereoLab-'+Date.now()+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(save,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ const filters=groups.map(g=>({...g,parts:g.parts.filter(i=>(i.name+i.model+i.why+i.ports).toLowerCase().includes(query.trim().toLowerCase()))})).filter(g=>g.parts.length)
+ const startLabel=save.index===course.length?'查看结业记录':count?'继续学习':'开始装配'
+ const menu=<aside className={'left '+(sidebar?'open':'')}>
+ {page===0?<><div className="leftTitle"><strong>部件目录</strong><small>{parts.length} 项</small></div>
+ <div className="search"><Search size={16}/><input placeholder="搜索部件 / 型号" value={query} onChange={e=>setQuery(e.target.value)}/>{!!query&&<button onClick={()=>setQuery('')}><X size={14}/></button>}</div>
+ <div className="scroll">{filters.map(g=><section key={g.title}><button className="group" onClick={()=>setFold(f=>f.includes(g.title)?f.filter(t=>t!==g.title):[...f,g.title])}>{g.title} {fold.includes(g.title)&&!query?<ChevronRight/>:<ChevronDown/>}</button>
+ {(!fold.includes(g.title)||query)&&g.parts.map(x=><button className={'partRow '+(x.id===part?'selected':'')} key={x.id} onClick={()=>select(x.id)}><Thumb id={x.id}/><span>{x.name}</span>{save.learned.includes(x.id)?<Check color="var(--green)" size={15}/>:x.id===part?<ChevronRight size={15}/>:null}</button>)}</section>)}
+ {!filters.length&&<p className="muted">没有匹配的部件</p>}</div></>:<>
+ <div className="leftTitle"><strong>{page===1?'装配流程':'调试流程'}</strong><small>{page===1?debugStart:course.length-debugStart} 步</small></div><div className="scroll syllabus">
+ {chapters.map((ch,j)=>{const list=course.map((s,i)=>({...s,i})).filter(s=>s.group===ch&&(page===1?s.i<debugStart:s.i>=debugStart))
+ return list.length>0&&<section key={ch}><button className="group" onClick={()=>setFold(f=>f.includes(ch)?f.filter(t=>t!==ch):[...f,ch])}>{fmt(j+1)}　{ch}{fold.includes(ch)?<ChevronRight/>:<ChevronDown/>}</button>{!fold.includes(ch)&&list.map(s=><button key={s.i} className={'lessonRow '+(s.i===index?'current':'')} onClick={()=>go(s.i)}><i>{s.i<save.index||s.i===save.index&&save.done.length===s.unit?<Check size={14} color="var(--green)"/>:fmt(s.i+1)}</i>{s.title}</button>)}</section>})}</div>
+ <button className="resume" onClick={()=>go(save.index)}><Bookmark size={16}/>回到学习进度 <ArrowRight size={15}/></button></>}
+ </aside>
+ return <div className="app">
+ <header><div className="brand">{logo}<div>OmniNxt<small>STEREO LAB</small></div></div>
+ <nav>{pages.map((name,i)=>{const Icon=icons[i];return <button key={i} className={page===i?'active':''} onClick={()=>nav(i)}><Icon size={17}/>{name}</button>})}</nav>
+ <div className="profile"><button className="progress" onClick={()=>setModal('档案')} title="学习档案"><i style={{background:'conic-gradient(var(--accent) '+percent+'%,#e5e8eb 0)'}}/> <span>学习进度</span> {percent}%</button><button className="help icon" title="使用说明" onClick={()=>setModal('帮助')}><CircleHelp size={19}/></button></div></header>
+ {page!==3&&<button className="showMenu" onClick={()=>setSidebar(!sidebar)}><Menu size={18}/>{page===0?'目录':'流程'}</button>}
+ {sidebar&&<div className="shade" onClick={()=>setSidebar(false)}/>}
+ {page===0?<main>{menu}<Scene part={part} onPick={select}/>
+ <aside className="right">
+ <div className="detailScroll"><div className="partHero"><div className="partNum">PART　{fmt(parts.indexOf(p)+1)}</div><Thumb id={part}/><span>× {p.qty}</span></div>
+ <h2>{p.name}</h2><div className="model">{p.model}</div>
+ <div className="seg">{['功能原理','接口安装','小测验'].map((name,i)=><button key={i} className={tab===i?'active':''} onClick={()=>setTab(i)}>{name}{i===2&&test&&' ✓'}</button>)}</div>
+ {tab<2?<><h3>{tab===0?<Compass/>:<Settings2/>}{tab===0?'它做什么':'接口与信号'}</h3><p>{tab===0?p.why:p.ports}</p><h3>{tab===0?<Layers/>:<Wrench/>}{tab===0?'工作原理':'安装要点'}</h3><p>{tab===0?p.inside:p.fit}</p><div className="tip"><strong><Lightbulb/>新手提示</strong>{p.risk}</div></>:<>
+ <h3><GraduationCap/>想一想</h3><p>{p.quiz}</p>
+ {mix([p.correct,p.wrong],parts.indexOf(p)*1077+1).map(a=><button className={'answer '+(test&&a===p.correct?'correct':incorrect&&a===p.wrong?'error':'')} key={a} onClick={()=>{if(a===p.correct){if(!test)update({learned:[...save.learned,part]});setIncorrect(false)}else setIncorrect(true)}}>{a}</button>)}
+ {(test||incorrect)&&<div className={'tip '+(incorrect?'bad':'')}><strong>{incorrect?'再想一想':'回答正确'}</strong>{p.risk}</div>}</>}
+ <div className="citation"><b>{p.level}</b><Link id={p.src}/></div></div>
+ <div className="foot"><button className="primary" onClick={()=>go(save.index)}>{startLabel}<ArrowRight/></button></div>
+ </aside></main>:page===3?<Manual tab={manual} setTab={setManual} select={select} go={go} save={save} update={update}/>:lesson?<main className="training">
+ {menu}<div className="desk"><div className="taskTop"><span><b>{fmt(index+1)} / {course.length}</b>　{lesson.group}</span><span className="safe"><ShieldCheck/>{index>=course.findIndex(c=>c.group==='断电收尾')?'断电静态':'无桨模拟'}</span></div>
+ <Task key={index+'-'+reset} index={index} done={done} complete={complete} log={log} guide={save.guide} finished={finished}/>
+ </div>
+ <aside className="right trainRight"><div className="detailScroll instruction">
+ <div className="eyebrow">{practice!==null?'独立练习 · 不覆盖主线':'循序学习'} <span>{done.length} / {lesson.unit}</span></div><div className="bar"><i style={{width:100*done.length/lesson.unit+'%'}}/></div>
+ <h2>{lesson.title}</h2><div className="equip"><Wrench/>{lesson.tool}</div>
+ <h3><BookMarked/>本步教程</h3><p>{lesson.detail}</p>
+ {lesson.kind==='place'&&<div className="tip"><strong><MouseIcon/>操作</strong>在下方选零件，再点橙色安装位。也可把零件拖到安装位。按编号逐个装入。</div>}
+ {lesson.kind==='wire'&&<div className="tip"><strong><Info/>逻辑接线图</strong>左列选起点，右列选终点，或从左向右拖线。端子按题目排列，实际针序查厂图。</div>}
+ <div className="citation"><Link id={lesson.src}/></div>
+ <button className="toggle" onClick={()=>update({guide:!save.guide})}>操作提示 <i className={save.guide?'on':''}/></button>
+ {finished&&<div className="success"><Check size={17}/>本步已通过，检查后继续。</div>}
+ {!finished&&save.guide&&lesson.kind==='place'&&<p className="hint">{lesson.reason}</p>}
+ {lesson.ids.length>0&&models[lesson.ids[0]]&&<button className="textLink" onClick={()=>{select(models[lesson.ids[0]].part);setTab(1)}}>查看部件讲解 <ArrowRight size={14}/></button>}
+ </div><div className="foot"><div className="undo"><button disabled={index===0} onClick={()=>go(index-1)}><ArrowLeft/>上一步</button><button disabled={!done.length} onClick={()=>{record(done.slice(0,-1));setReset(n=>n+1)}}><Undo2/>撤销</button><button onClick={()=>{record([]);setReset(n=>n+1)}}><RotateCcw/>重练</button></div>
+ <button className="primary" disabled={!finished} onClick={next}>{practice!==null&&index===course.length-1?'返回主线':index===course.length-1?'完成学习':index===debugStart-1?'进入调试':'下一步'}<ArrowRight/></button></div></aside>
+ </main>:<div className="graduate"><GraduationCap size={60}/><h1>完成台架模拟训练</h1><p>{course.length} 步 · {total} 项操作已记录。实机仍需独立检查，不代表适航。</p><button className="primary" onClick={exportSave}>导出学习记录<Download/></button><button className="compact" onClick={()=>go(0)}>从第一关回顾</button></div>}
+ <footer><span><i className="live"/>{stored?'本地自动保存':'保存失败，请导出备份'}</span><span className="footnote">教学模型 · 非加工图　 /　仅模拟，不连接实机</span><button onClick={()=>setModal('档案')}><FileText size={14}/>学习档案 <ChevronRight size={13}/></button></footer>
+ {modal&&<div className="overlay" onClick={()=>setModal('')}><div className="dialog" role="dialog" onClick={e=>e.stopPropagation()}><div className="row"><h2>{modal==='帮助'?'从哪里开始':'学习档案'}</h2><button className="icon" onClick={()=>setModal('')}><X size={19}/></button></div>
+ {modal==='帮助'?<><p>1　打开部件图鉴。点模型、标注或目录，切换爆炸图和单件，读完做一道自测。</p><p>2　进入装配工位。选择合适的件，逐个点安装位。端子连错可以立刻重试。关闭操作提示可挑战自己。</p><p>3　从第 1 步连续完成会记录主线。点流程中的任一关可单练，右上角的学习进度可返回主线。</p><p>4　调试实验室包含模拟六面校准、遥控摇杆和电机故障。手册可以查资料、记录实际型号和尺寸。</p><div className="tip"><strong><TriangleAlert/>先识别板型</strong>本课程使用 NxtPX4v2。工作区实验室实机的 Kakute H7 V1.3 不能照抄。练习孔位与示例线束仅用于理解。</div><button className="primary" onClick={()=>go(save.index)}>{startLabel}<ArrowRight/></button></>:<>
+ <p>主线 {count} / {total} 项　·　图鉴自测 {save.learned.length} / {parts.length}</p><button className="primary" onClick={()=>go(save.index)}>{startLabel}　{course[save.index]?.title}<ArrowRight/></button>
+ <p>数据保存在当前浏览器与打开地址中。切换电脑、文件位置或浏览器前建议导出。导入会替换当前档案。</p>
+ <div className="row"><button className="compact" onClick={exportSave}><Download/>导出 JSON</button><button className="compact" onClick={()=>input.current?.click()}><Upload/>导入档案</button></div>
+ <input ref={input} type="file" hidden accept=".json" onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{const data=validate(JSON.parse(await file.text()));if(confirm('用导入的档案替换当前学习进度和笔记？')){setSave(data);setPractice(null);setPage(0);setModal('');setNotice('学习档案已恢复')}}catch{setNotice('文件格式或版本不符合要求，未改动原进度')}}}/>
+ <h3>最近操作与错误</h3>{save.log.length===0?<p>完成步骤后，会在这里记录时间和结果。</p>:save.log.map((l,i)=><div key={i} className="log">{l}</div>)}</>}
+ </div></div>}
+ {notice&&<div className="toast">{notice}</div>}</div>
+}
+function MouseIcon(){return <Monitor size={16}/>}
+function Manual({tab,setTab,select,go,save,update}:{tab:number,setTab:(n:number)=>void,select:(s:string)=>void,go:(n:number)=>void,save:RecordData,update:(d:Partial<RecordData>)=>void}){
+ const [size,resize]=useState([5,3,0])
+ const depth=size[0]-size[1]-size[2]
+ return <div className="manual"><article><div className="eyebrow">OMNINXT　/　STEREO</div><h1>学习手册</h1><div className="seg">{['课程地图','物料核对','紧固件','针脚速查','资料来源'].map((t,i)=><button className={tab===i?'active':''} key={i} onClick={()=>setTab(i)}>{t}</button>)}</div>
+ {tab===0&&<><h3>从工作台到调试台</h3><p>从第 1 步按顺序做可以积累主线进度。也可以在下面选择专项练习，任何时候都能回到原进度。</p>{chapters.map((c,i)=><details key={i}><summary>{fmt(i+1)}　{c}　<small>{course.filter(s=>s.group===c).length} 步</small></summary>{course.map((s,n)=>s.group===c&&<div className="lessonArticle" key={n}><button className="compact" onClick={()=>go(n)}>练习 <ArrowRight/></button><h3>{fmt(n+1)}　{s.title}</h3><p>{s.detail}</p><Link id={s.src}/></div>)}</details>)}<h3>工具箱</h3><p>绝缘垫、护目镜、零件盘、批头与合适扭矩工具、卡尺、热缩管、剥线钳、排烟设备、焊台与练习板、万用表、限流电源、带保护的测试转接头、假负载、USB 数据线与可读写日志的电脑。</p></>}
+ {tab===1&&<><h3>实物与练习分开记录</h3><p>论文确定 D435，仓库给出平台选项。电调、接收机、供电分支等采用示例。这里记录的是你的实物，填写型号、孔距、线序和证据，随档案保存。表格仅用于核对。</p>
+ <table><thead><tr><th>部件</th><th>参考选型</th><th>数量</th><th>依据</th><th>实物记录</th></tr></thead><tbody>{parts.map(p=><tr key={p.id}><td><button onClick={()=>select(p.id)}><Thumb id={p.id}/>{p.name}</button></td><td>{p.model}</td><td>{p.qty}</td><td>{p.level}</td><td><input aria-label={p.name+'实测'} value={save.notes[p.id]||''} placeholder="待核实" onChange={e=>update({notes:{...save.notes,[p.id]:e.target.value}})}/></td></tr>)}</tbody></table></>}
+ {tab===2&&<><h3>螺钉旋入量计算</h3><p>以非沉头螺钉为例。量头下的杆长，减去所有夹层厚度。旋入量需同时满足最小咬合和最大深度。以下只比对 D435 后孔上限。</p><div className="calc">{['杆长 mm','夹层 mm','垫片 mm'].map((l,i)=><label key={i}>{l}<input type="number" min="0" step=".1" value={size[i]} onChange={e=>resize(size.map((v,j)=>i===j?Number(e.target.value):v))}/></label>)}<strong>{depth.toFixed(2)} mm</strong></div><div className="tip">{size.some(x=>x<0)||depth<=0?'尺寸有误或无法咬合。':depth>3?'超过 D435 后孔 3 mm 限制，不能使用。':'未超过 D435 后孔上限，还需核对最小咬合、夹层公差和厂家要求。'}</div>
+ <table><tbody>{[['位置','练习数量','规格及依据'],['电机底座','4 × 4','SPEEDX2 示例 M2×6。随件也有 M2×8，须测量选择'],['上下板','5 柱 + 10 钉','CAD 柱名 M3×35。两端 M3×6 仅为练习'],['堆栈','4 套','20×20 孔距，柱、绝缘垫、软套、螺母按堆高配'],['D435 后孔','2 颗','M3，45 mm 孔距，最大旋入 3 mm。M3×5 为演算'],['桨毂','4 组','孔距、轴型、厚度与锁固件一并核对'],['护圈、主机、转接座','待核','模型合并显示。需实际 CAD 和所购套件清单']].map(r=><tr key={r[0]}>{r.map(c=><td key={c}>{c}</td>)}</tr>)}</tbody></table><Link id="cam"/></>}
+ {tab===3&&<><h3>NxtPX4v2 专用</h3><p>正面按厂图 USB 在左、箭头朝上。背面按另一张厂图 USB 在右。不要从线色或插头背面套用顺序。两端分别画图，断电后逐芯测通断、排除相邻短路。</p>{[['正面顶端 · 左至右','GND VBAT PWM4 PWM3 PWM2 PWM1 RX7 Curr'],['正面右上 RC · 上至下','RX5 TX5 5V GND'],['背面下方 TELEM2 · 左至右','GND 5V TX RX'],['背面上方 GPS2 / O3 · 左至右','SBUS GND RX3 TX3 GND 12V']].map(([name,pins])=><div key={name}><h3>{name}</h3><div className="pins">{pins.split(' ').map((pin,i)=><b key={i} className={/V/.test(pin)?'red':''}>{pin}</b>)}</div></div>)}<div className="tip">背面有 12V 接口，不能接 5V 外设。AM32 示例的 NC 不用，飞控 RX7 悬空。背面 TELEM2 只连地和两根数据线。其他板型须重新制表。</div><p><Link id="top"/>　<Link id="bottom"/>　<Link id="esc"/></p></>}
+ {tab===4&&<><h3>研究范围与证据</h3><p>图 10 中间为 Stereo。四鱼眼虚拟双目、RGB-D L515 与 Stereo 不共用视觉配置。Fusion 公开码 hkustUAV，装配树是 Multi-fisheye，含 2006 电机占位，与 README 两档电机不同。本模型按论文外观和部件功能重建，未验证加工尺寸。</p><p>本地实验室交接记录 B04 可见 Holybro Kakute H7 V1.3，B01 的 RadioLink 子型号待核。不可把参考平台直接当成手中实物。</p><div className="links">{Object.keys(sources).map(k=><Link key={k} id={k}/>)}</div></>}
+ </article></div>
+}
+initScene()
+createRoot(document.getElementById('root')!).render(<App/>)
