@@ -76,7 +76,7 @@ export function Scene(props:ViewProps){
    const {mode,part,targets}=state.current
    const t=targets.length===1?models[targets[0]]:undefined
    const focused=mode==='single'?pick(part):focus?models[focus]:undefined
-   let center=vec(0,7,0),width=304,height=266
+   let center=vec(0,7,0),width=304,height=276
    if(build){width=289;height=226}
    if(mode==='explode'){center.y+=state.current.spread*.32;center.z+=6;width+=state.current.spread*.87;height+=state.current.spread*2.4}
    if(focused){
@@ -209,7 +209,7 @@ export function Scene(props:ViewProps){
  <svg className="axes" viewBox="-7 -7 74 74">{['#e56d49','#32a27e','#558cca'].map((c,i)=><g key={i} stroke={c}><line x1="30" y1="30" strokeWidth="2" /><text textAnchor="middle" fontSize="10" stroke="none" fill={c}>{'XYZ'[i]}</text></g>)}<circle cx="30" cy="30" r="3" fill="#85909c"/></svg>
  <svg className="leaders">{tags.map(([id])=><g key={id} className={models[id]?.part===part||id===part?'chosen':''}><path data-line={id}/><circle data-dot={id} r="5"/></g>)}</svg>
  {tags.map(([id,x,y])=>{const k=models[id]?.part||id;return <button key={id} data-label={id} data-x={x} data-y={y} className={'tag '+(k===part?'sel':'')} onClick={()=>props.onPick?.(k)}>{byId[k].name}</button>})}
- {targets.map((id,i)=><button key={id} aria-label={'安装位 '+(i+1)} data-anchor={id} className={'socket '+(i===0?'first':'')} onClick={()=>onPlace?.(id)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();onPlace?.(id,e.dataTransfer.getData('text/plain'))}}>{targets.length===1?<Plus size={16}/>:i+1}</button>)}
+ {onPlace&&targets.map((id,i)=><button key={id} aria-label={'安装位 '+(i+1)} data-anchor={id} className={'socket '+(i===0?'first':'')} onClick={()=>onPlace?.(id)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();onPlace?.(id,e.dataTransfer.getData('text/plain'))}}>{targets.length===1?<Plus size={16}/>:i+1}</button>)}
  {!build&&<div className="viewSelect">
  {mode==='explode'&&<label className="slider">拆解程度<input aria-label="拆解程度" type="range" min="0" max="100" value={spread} onChange={e=>setSpread(+e.target.value)}/>{spread}%</label>}
  <div className="tabs">{[['whole','整机',Box],['explode','爆炸图',Boxes],['single','单件',Focus]].map(([id,name,Icon]:any)=><button key={id} className={mode===id?'active':''} onClick={()=>setMode(id)}><Icon size={16}/>{name}</button>)}<i/><button title="切换部件标注" className={labels&&mode!=='single'?'lit':''} disabled={mode==='single'} onClick={()=>setLabels(!labels)}><Tags size={16}/>标注</button></div></div>}

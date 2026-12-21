@@ -72,7 +72,7 @@ try{
     if(i===15)await from.getByText(a,{exact:true}).dragTo(to.getByText(b,{exact:true}))
     else {await click(a,from);await click(b,to)}
    }
-   if(i===29)await shot('wires')
+   if(i===29){await shot('wires');await click('查看飞控针脚');await click('翻到背面');await click('TEL2');await page.keyboard.press('Escape');await click('查看机身位置');await wait('.scene canvas');await click('返回接线板')}
   }else if(s.kind==='meter'){
    const [mode,a,b,choice]=samples[s.case]
    if(s.case==='rail'){await click('10A');await alert();await click('通断');await alert()}

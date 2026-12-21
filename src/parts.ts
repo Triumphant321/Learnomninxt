@@ -12,6 +12,10 @@ export const sources:Record<string,[string,string]>={
  motor:['GEPRC · SPEEDX2 1804','https://geprc.com/product/geprc-speedx2-1804-2450kv-3450kv-motor/'],
  esc:['MicoAir · 55A AM32 电调','https://micoair.com/en/docs/esc/55a-am32-esc'],
  rx:['RadioLink · R12DSM 对频与输出','https://www.radiolink.com/en/r12dsm_faq'],
+ solder:['FPV 组装、焊接与限流检查','https://oscarliang.com/how-to-build-fpv-drone-analog/'],
+ continuity:['FPV 万用表 · 电容与通断读数','https://oscarliang.com/multimeter-fpv/'],
+ lipo:['电池安全 · LiPo 充电警示','https://traxxas.com/media/productattach/2970-3S/8/HKC18010-R05_2970X-TraxxasID-4amp%20AC%20fast%20charger-INST%20-%20EN.pdf#page=2'],
+ dshot:['PX4 · DShot 选项与方向','https://docs.px4.io/main/en/peripherals/dshot'],
  meter:['Fluke · 通断测试与表笔','https://media.fluke.com/23c824f0-c035-4004-a823-b2e30170f480_original%20file.pdf#page=13'],
  ...Object.fromEntries(Object.entries({firmware:'固件',airframe:'机架',accelerometer:'加速度计',radio:'遥控器',flight_mode:'模式开关',actuators:'执行器',safety:'失控保护',battery:'电池与供电'}).map(([k,v])=>[k,['PX4 · '+v,'https://docs.px4.io/main/en/config/'+k]]))
 }

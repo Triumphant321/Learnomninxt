@@ -50,6 +50,7 @@ function Quiz({s,index,done,complete,fail,finished,guide,clear}:Props){
 }
 function Wiring({s,index,done,complete,clear,fail,guide,finished}:Props){
  const left=s.pairs!,right=mix([...left.map(p=>p[1]),...s.extra!],index*134)
+ const [show,setShow]=useState(false)
  const [pin,setPin]=useState(-1),[pointer,move]=useState<[number,number]|null>(null)
  const ref=useRef<HTMLDivElement>(null)
  const start=(i:number)=>{clear();setPin(i)}
@@ -77,6 +78,10 @@ function Wiring({s,index,done,complete,clear,fail,guide,finished}:Props){
   const el=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('[data-end]')
   if(el)end(el.dataset.end!,i)
  }
+ const wireIds=s.ids.length===left.length?done.map(i=>s.ids[i]):finished?s.ids:[]
+ const onMachine=[...built(index),...wireIds]
+ const nextWire=s.ids.length===left.length?(pin>=0?[s.ids[pin]]:s.ids.filter((_,i)=>!done.includes(i))):finished?[]:s.ids
+ if(show)return <><Scene installed={onMachine} targets={nextWire}/><div className="tray"><div className="row"><strong>{!nextWire.length?'机身位置参考':'橙色为待接线束'}</strong><button className="compact" onClick={()=>setShow(false)}>返回接线板</button></div><p className="hint">拖动旋转检查走线与干涉。此图仅展示路径，实际针序以两端厂图为准。</p></div></>
  return <div className="work"><div className="card board"><div className="row"><strong><Cable/>{s.ends![0]}</strong><strong>{s.ends![1]}</strong></div>
  <div className="wiregrid" ref={ref} style={{height:Math.max(154,Math.min(420,right.length*51))}}>
  <svg viewBox="0 0 100 100" preserveAspectRatio="none">{[...done,...(pin!==-1&&pointer?[pin]:[])].map(i=>{
@@ -86,6 +91,7 @@ function Wiring({s,index,done,complete,clear,fail,guide,finished}:Props){
  <div>{left.map(([a],i)=><button key={i} disabled={done.includes(i)} className={pin===i?'pin selected':'pin'} onPointerDown={e=>drag(e,i)} onPointerUp={e=>release(e,i)} onPointerCancel={()=>move(null)} onClick={e=>{if(e.detail===0)start(i)}}>{a}<i/></button>)}</div>
  <div>{right.map(b=><button key={b} className={'pin '+(guide&&pin!==-1&&left[pin][1]===b?'target':'')} data-end={b} onClick={()=>end(b)} disabled={done.some(i=>left[i][1]===b)}><i/>{b}</button>)}</div>
  </div><div className="lineInfo">{finished?<><CircleCheck/>线序核对通过</>:pin===-1?<><Unplug/>选择左侧端子开始连线</>:<>{left[pin][0]}<MoveRight/>{guide?left[pin][1]:'选择右侧端子'}</>}</div>
+ <button className="compact wireView" onClick={()=>{clear();setShow(true)}}>查看机身位置 <ChevronRight size={14}/></button>
  </div></div>
 }
 export const scenarios:Record<string,[string,string,string,string,string,string,string,string]>={
