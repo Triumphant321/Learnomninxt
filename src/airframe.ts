@@ -1,3 +1,4 @@
+import type { Controller } from './avionics.ts'
 import { course, debugStart } from './course.ts'
 import { allWires, network, pins, same } from './circuit.ts'
 import {
@@ -29,6 +30,7 @@ export function partName(id: string) {
   return lesson.title + (lesson.ids.length > 1 ? ' · ' + (lesson.ids.indexOf(id) + 1) : '')
 }
 export type Plane = {
+  controller?: Controller
   parts: string[]
   rig: Rig
   yaw: number
