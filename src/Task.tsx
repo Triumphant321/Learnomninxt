@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { course, built, mix, type Step } from './course'
 import { models, Scene, Thumb } from './Scene'
+import { seats, shaft, initialScrew } from './fabrication'
 import { axes } from './model'
 import { Panel } from './Panels'
 import { Electrical } from './Electrical'
@@ -96,6 +97,20 @@ function Place({ wires, s, index, done, complete, fail, clear, guide, finished }
     if (finished) return
     const c = from || choice
     if (!c) return fail('先在下方托盘选择零件，或直接把零件拖到安装位。')
+    const spec = /^M([23])\s*×\s*(\d+)/.exec(c)
+    if (spec && seats[id]) {
+      const check = shaft({ ...initialScrew(id), diameter: +spec[1], length: +spec[2] })
+      if (check.faults.length)
+        return fail(
+          check.h.name +
+            ' · ' +
+            check.faults.join('，') +
+            '。旋入 ' +
+            check.depth.toFixed(1) +
+            ' mm。' +
+            s.reason,
+        )
+    }
     if (c !== s.choices![0]) return fail('选件不匹配。' + s.reason)
     if (id !== targets[0])
       return fail(

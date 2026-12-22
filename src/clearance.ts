@@ -151,10 +151,18 @@ export function inspect(rig: Rig, pos: Space, skins: Skins = []) {
     for (const other of bolts.slice(i + 1)) {
       const q = nearest(head, tip, other.head, other.tip)
       if (q.distance < (s.diameter + other.s.diameter) * 0.5)
-        issues.push({ hole: h.id, what: '与 ' + other.h.name + ' 的螺杆相撞', at: q.point, danger: true })
+        issues.push(
+          { hole: h.id, what: '与 ' + other.h.name + ' 的螺杆相撞', at: q.point, danger: true },
+          { hole: other.h.id, what: '与 ' + h.name + ' 的螺杆相撞', at: q.point, danger: true },
+        )
     }
     for (const skin of skins) {
-      if (['base', 'deck', 'bracket', 'cam'].includes(skin.id) || /^(post|motor)/.test(skin.id)) continue
+      const own = h.id.startsWith('m')
+        ? ['base', 'motor' + h.id[1]]
+        : h.id.startsWith('cam')
+          ? ['bracket', 'cam']
+          : [h.id.startsWith('lock') ? 'deck' : 'base', 'post' + h.id.slice(-1)]
+      if (own.includes(skin.id)) continue
       const p =
         contact(skin.tree, base, tip, s.diameter / 2) || contact(skin.tree, head, base, s.diameter * 0.9)
       if (p) issues.push({ hole: h.id, at: p, what: '螺钉碰到' + skin.name, danger: true })
