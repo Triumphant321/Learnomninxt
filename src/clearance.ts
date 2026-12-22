@@ -142,7 +142,7 @@ function spans(c: Cable, pos: Space) {
   for (const s of list) s.after = l - s.before - s.d
   return list
 }
-export function inspect(rig: Rig, pos: Space, skins: Skins = []) {
+export function inspect(rig: Rig, pos: Space, skins: Skins = [], parts?: string[]) {
   const issues: Issue[] = []
   const lines = rig.lines.map((c) => ({ c, r: stock[c.stock].diameter / 2, segments: spans(c, pos) }))
   const bolts = rig.screws.map((s) => ({ ...shaft(s), s }))
@@ -194,8 +194,9 @@ export function inspect(rig: Rig, pos: Space, skins: Skins = []) {
         if (p) add(skin.id, '触碰' + skin.name, p, { danger: true })
       }
       const fan = disk(a, b, r, 0, 31, 48, 21, 3)
-      if (fan) add('rotor', '进入散热叶轮', fan, { danger: true })
+      if (fan && (!parts || parts.includes('cool'))) add('rotor', '进入散热叶轮', fan, { danger: true })
       for (const [j, [x, z]] of corners.entries()) {
+        if (parts && !parts.includes('motor' + j)) continue
         const p = disk(a, b, r, x, -21, z, 45, 3) || disk(a, b, r, x, -13, z, 11.7, 3.4)
         if (p) add('motor-disk' + j, '进入 M' + (j + 1) + ' 旋转预留区', p, { danger: true })
       }

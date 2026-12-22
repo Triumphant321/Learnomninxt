@@ -20,7 +20,7 @@ import {
   Check,
 } from 'lucide-react'
 import { type Lead, type Point, pins, allWires, same, type Range } from './circuit'
-import { RigView, positions, modelSkins, type Aim, type Mode } from './RigView'
+import { RigView, oriented, installedSkins, type Aim, type Mode } from './RigView'
 import { inspect, type Issue } from './clearance'
 import {
   holes,
@@ -47,6 +47,7 @@ import {
   type Screw,
   type End,
 } from './fabrication'
+import { activePin, missing, service, tighten, torqueState, type Plane } from './airframe'
 import './rig.css'
 
 const modes = [
@@ -77,8 +78,24 @@ type Props = {
   open: boolean
   close: () => void
   previous: Lead[]
+  plane?: Plane
+  jump?: string
+  to?: (page: number, k?: string) => void
 }
-export function RigLab({ rig, save, log, open, close, previous }: Props) {
+export function RigLab({ rig, save, log, open, close, previous, plane, jump, to }: Props) {
+  const positions = useMemo(() => oriented(plane?.yaw), [plane?.yaw])
+  const allowed = holes.filter((h) => !plane || !missing(plane, h.id).length)
+  const fit = (id: string) =>
+    rig.screws.find((s) => s.hole === id) || { ...initialScrew(id), ...(plane ? { torque: 100 } : {}) }
+  const pinCount = Object.keys(pins).filter((id) => !plane || activePin(plane.parts, id)).length
+  const todo = allWires.filter(
+    (w) =>
+      plane &&
+      activePin(plane.parts, w.a) &&
+      activePin(plane.parts, w.b) &&
+      !rig.lines.some((c) => same(w, c)),
+  )
+  const [tension, setTension] = useState(55)
   const [mode, setMode] = useState<Mode>('wire'),
     [aim, view] = useState(home),
     [board, focus] = useState(''),
@@ -93,7 +110,7 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
     [color, dye] = useState(stock[1].color),
     [length, size] = useState(0),
     [strip, expose] = useState(3)
-  const [bolt, trial] = useState<Screw>(() => initialScrew(holes[0].id))
+  const [bolt, trial] = useState<Screw>(() => fit(allowed[0]?.id || holes[0].id))
   const [message, tell] = useState(''),
     [past, history] = useState<Rig[]>([]),
     [future, redo] = useState<Rig[]>([])
@@ -122,8 +139,11 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
     required = c ? stripTarget(c, end) : 0
   const joint = c?.ends[end]
   const net = useMemo(
-    () => supplyModel(rig.lines, positions, power, tug, source),
-    [rig.lines, power, tug, source],
+    () =>
+      plane
+        ? service(plane, positions, power, tug, false, source).net
+        : supplyModel(rig.lines, positions, power, tug, source),
+    [rig.lines, power, tug, source, plane, positions],
   )
   const reading = net.measure(black, red, range)
   const issues = useMemo<Issue[]>(() => {
@@ -132,11 +152,31 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
       mode === 'bolt'
         ? { ...rig, screws: [...rig.screws.filter((s) => s.hole !== bolt.hole), bolt] }
         : rig
-    const result = inspect(test, positions, modelSkins())
+    const result = inspect(test, positions, installedSkins(plane), plane?.parts)
     if (mode === 'bolt') return result.filter((i) => i.hole === bolt.hole)
+    if (plane)
+      for (const s of rig.screws) {
+        const state = torqueState(s)
+        if (state !== '稳定' && state !== '配合异常')
+          result.push({ hole: s.hole, at: seats[s.hole].at, what: state })
+      }
     for (const [i, line] of rig.lines.entries()) {
       const { short, need, slack } = route(line, positions)
       const note = (what: string, p = line.a) => result.push({ wire: i, what, at: positions[p] })
+      if (plane) {
+        const bend = route(line, positions)
+        if (bend.radius < bend.limit)
+          result.push({ wire: i, at: bend.at, what: '急弯 · 半径 ' + fmt(bend.radius) + ' mm' })
+        if (bend.free > 50) note('悬空段过长，检查扎带')
+        if (line.ties?.some((t) => t.tension > 80 || t.tension < 35)) note('扎带松紧异常')
+        if (line.wear)
+          note(
+            '磨损 ' +
+              fmt(line.wear) +
+              '%' +
+              (line.wear >= 100 ? ' · 断路' : line.wear >= 60 ? ' · 受力断续' : ''),
+          )
+      }
       if (!line.cut) note('线材未裁')
       else if (short) note('裁长不足 ' + fmt(-slack) + ' mm，断路')
       else if (slack > need * 0.22 + 2) note('余量过大，检查松弛环')
@@ -146,8 +186,16 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
       if (!allWires.some((w) => same(w, line))) note('与课程线表不同，请核对用途')
     }
     return result
-  }, [mode, rig, bolt])
+  }, [mode, rig, bolt, plane, positions])
   const section = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!plane || !jump) return
+    if (jump === 'meter' || jump === 'audit') go(jump)
+    else if (allowed.some((h) => h.id === jump)) {
+      go('bolt')
+      pickHole(jump)
+    } else if (/^W\d+$/.test(jump)) pickLine(+jump.slice(1))
+  }, [])
   function clearIron() {
     window.clearInterval(timer.current)
     window.clearTimeout(coast.current)
@@ -212,11 +260,18 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
     setHandle(-1)
     locate(-1)
     select(Math.min(Math.max(0, index), next.lines.length - 1))
-    trial(next.screws.find((s) => s.hole === bolt.hole) || initialScrew(bolt.hole))
+    trial(
+      next.screws.find((s) => s.hole === bolt.hole) || {
+        ...initialScrew(bolt.hole),
+        ...(plane ? { torque: 100 } : {}),
+      },
+    )
     tell(forward ? '已恢复上次操作。' : '已撤销上次操作。')
   }
   function go(m: Mode) {
     if (busy) return tell('请先完成当前焊点冷却。')
+    if (m === 'bolt' && !allowed.length)
+      return tell('还没有可用安装孔，请先在装配工位安装电机、板间柱或相机。')
     if (power && m !== 'meter') return tell('模拟电源已接入，请先断供。')
     clearIron()
     start('')
@@ -333,9 +388,14 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
     if (!c || mode !== 'route' || busy) return
     const via = c.via.slice()
     if (insert && via.length >= 18) return tell('每根线至多 18 个走线点。')
+    if (!insert && c.ties?.some((t) => t.i === i)) {
+      setHandle(i)
+      return tell('这个走线点已有扎带，请先剪开扎带。')
+    }
     via.splice(i, insert ? 0 : 1, v)
+    const ties = c.ties?.map((t) => (insert && t.i >= i ? { ...t, i: t.i + 1 } : t))
     setHandle(i)
-    update({ ...c, via }, '走线点 ' + (i + 1) + ' 移至 ' + number(v) + ' mm')
+    update({ ...c, via, ties }, '走线点 ' + (i + 1) + ' 移至 ' + number(v) + ' mm')
   }
   function unload() {
     edit({ ...rig, lines: rig.lines.filter((_, i) => i !== index) }, '移除 ' + labelLine(c))
@@ -425,7 +485,7 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
     })
   }
   function pickHole(k: string) {
-    trial(rig.screws.find((s) => s.hole === k) || initialScrew(k))
+    trial(fit(k))
     aimHole(k)
     tell('')
   }
@@ -538,30 +598,71 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
               取消选点
             </button>
           )}
-          <h3>示例与重置</h3>
-          <button className="wide" onClick={() => load([allWires[0]], true)}>
-            练习 · 排查螺钉夹线
-          </button>
-          <button className="wide" onClick={() => load(allWires)}>
-            载入 34 根参考线
-          </button>
-          <button className="wide" disabled={!previous.length} onClick={() => load(previous)}>
-            复制电路工坊线束
-          </button>
-          <button
-            className="wide"
-            disabled={!rig.lines.length && !rig.screws.length}
-            onClick={() => load([])}
-          >
-            <RotateCcw />
-            清空整机练习
-          </button>
+          {plane ? (
+            <div className="airAdvice">
+              <h3>本机线表 · 还可接 {todo.length} 根</h3>
+              {!pinCount && <p>目前只有机械件，先安装带接口的部件。</p>}
+              {todo.length > 0 && (
+                <>
+                  <p>
+                    下一根可练习 {labelLine(todo[0])}
+                    。点下方按钮准备线材，再自己选两端。加工后记得检测通断。
+                  </p>
+                  <button
+                    className="wide"
+                    onClick={() => {
+                      const guide = prefab([todo[0]], positions)[0]
+                      material(guide.stock)
+                      dye(guide.color)
+                      aimPin(guide.a)
+                      tell('先选 ' + pinName(guide.a) + '，再选 ' + pinName(guide.b))
+                    }}
+                  >
+                    备料并定位起点
+                  </button>
+                  <details>
+                    <summary>展开可接线表</summary>
+                    {todo.map((w) => (
+                      <p key={w.a}>{labelLine(w)}</p>
+                    ))}
+                  </details>
+                </>
+              )}
+              <button className="wide" onClick={() => to?.(1)}>
+                继续装配
+              </button>
+              <button className="wide" onClick={() => to?.(2)}>
+                去台架联调
+              </button>
+            </div>
+          ) : (
+            <>
+              <h3>示例与重置</h3>
+              <button className="wide" onClick={() => load([allWires[0]], true)}>
+                练习 · 排查螺钉夹线
+              </button>
+              <button className="wide" onClick={() => load(allWires)}>
+                载入 34 根参考线
+              </button>
+              <button className="wide" disabled={!previous.length} onClick={() => load(previous)}>
+                复制电路工坊线束
+              </button>
+              <button
+                className="wide"
+                disabled={!rig.lines.length && !rig.screws.length}
+                onClick={() => load([])}
+              >
+                <RotateCcw />
+                清空整机练习
+              </button>
+            </>
+          )}
         </>
       ) : mode === 'bolt' ? (
         <>
           <h2>螺钉试装</h2>
           <select aria-label="安装孔位" value={bolt.hole} onChange={(e) => pickHole(e.target.value)}>
-            {holes.map((h) => (
+            {allowed.map((h) => (
               <option value={h.id} key={h.id}>
                 {h.name}
                 {rig.screws.some((s) => s.hole === h.id) ? '　已装' : ''}
@@ -621,6 +722,39 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
             </div>
             旋入 {fmt(info.depth)} mm　·　余隙 {fmt(info.gap)} mm
           </div>
+          {plane && (
+            <>
+              <h3>扭矩工具 · 相对刻度</h3>
+              <div className="torqueBar">
+                <i style={{ left: (bolt.torque ?? 100) / 1.5 + '%' }} />
+              </div>
+              <input
+                type="range"
+                aria-label="施加扭矩"
+                min="0"
+                max="150"
+                value={bolt.torque ?? 100}
+                onChange={(e) => trial({ ...bolt, torque: +e.target.value })}
+              />
+              <div className="rigRow">
+                {[60, 100, 135].map((t) => (
+                  <button
+                    key={t}
+                    className={bolt.torque === t ? 'chosen' : ''}
+                    onClick={() => trial({ ...bolt, torque: t })}
+                  >
+                    {t === 60 ? '轻拧' : t === 100 ? '目标' : '过拧'} {t}
+                  </button>
+                ))}
+              </div>
+              <div className="rigCard">
+                预览 {bolt.torque} / 150 · {torqueState(bolt)}
+                <br />
+                已装 {rig.screws.find((s) => s.hole === bolt.hole)?.torque ?? '—'}　教学区间 80–120
+              </div>
+              <p>松动会增大振动。超过上限并施拧会损伤螺纹，需拆下换件。刻度不对应实机扭矩。</p>
+            </>
+          )}
           {issues.length ? (
             issues.map((a, i) => (
               <button key={i} className="bad wide" onClick={() => inspectAt(i)}>
@@ -632,20 +766,24 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
           )}
           <button
             className="primary"
-            onClick={() =>
+            data-install-bolt
+            onClick={() => {
+              const fitting = plane ? tighten(bolt, bolt.torque ?? 100) : bolt
+              trial(fitting)
               edit(
-                { ...rig, screws: [...rig.screws.filter((s) => s.hole !== bolt.hole), bolt] },
+                { ...rig, screws: [...rig.screws.filter((s) => s.hole !== bolt.hole), fitting] },
                 info.h.name +
                   ' M' +
                   bolt.diameter +
                   '×' +
                   bolt.length +
                   ' · ' +
-                  (issues[0]?.what || '已装入'),
+                  (issues[0]?.what || '已装入') +
+                  (plane ? ' · 扭矩 ' + fitting.torque + ' · ' + torqueState(fitting) : ''),
               )
-            }
+            }}
           >
-            {issues.length ? '保留故障试装' : '装入螺钉'}
+            {plane ? '装入并施拧' : issues.length ? '保留故障试装' : '装入螺钉'}
           </button>
           <button
             className="wide"
@@ -655,11 +793,16 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
                 { ...rig, screws: rig.screws.filter((s) => s.hole !== bolt.hole) },
                 '已拆 ' + info.h.name,
               )
-              trial(initialScrew(bolt.hole))
+              trial({ ...initialScrew(bolt.hole), ...(plane ? { torque: 100 } : {}) })
             }}
           >
             拆下已装螺钉
           </button>
+          {plane && (
+            <button className="wide" onClick={() => to?.(1)}>
+              继续装配
+            </button>
+          )}
           <p>红片是教学保护边界。显示为试装预览，只有点击装入后才会保存。未确认实物尺寸。</p>
         </>
       ) : mode === 'meter' ? (
@@ -708,8 +851,12 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
             value={source}
             onChange={(e) => feed(e.target.value as 'X' | 'P')}
           >
-            <option value="X">机侧 XT60</option>
-            <option value="P">电池保护转接端</option>
+            <option disabled={!!plane && !plane.parts.includes('jack')} value="X">
+              机侧 XT60
+            </option>
+            <option disabled={!!plane && !plane.parts.includes('battery')} value="P">
+              电池保护转接端
+            </option>
           </select>
           <button
             className="primary"
@@ -720,6 +867,7 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
                 return
               }
               if (range !== 'V⎓' || tug) return tell('先松开线束并选择 V⎓ 档。')
+              if (plane && !activePin(plane.parts, source + '+')) return tell('请先安装对应供电接口。')
               if (net.trip) return tell(net.trip)
               on(true)
               tell('模拟电源已接入。离开整机工坊自动断供。')
@@ -843,6 +991,44 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
                   </div>
                   {currentVia && (
                     <>
+                      {plane && (
+                        <>
+                          <h3>固定点 {handle + 1} · 扎带</h3>
+                          {c.ties?.some((t) => t.i === handle) ? (
+                            <button
+                              className="wide"
+                              onClick={() =>
+                                update({ ...c, ties: c.ties?.filter((t) => t.i !== handle) }, '剪开扎带')
+                              }
+                            >
+                              剪开扎带 · 原松紧 {c.ties.find((t) => t.i === handle)?.tension}
+                            </button>
+                          ) : (
+                            <>
+                              <input
+                                type="range"
+                                aria-label="扎带松紧"
+                                min={0}
+                                max={100}
+                                value={tension}
+                                onChange={(e) => setTension(+e.target.value)}
+                              />
+                              <button
+                                className="wide"
+                                onClick={() =>
+                                  update(
+                                    { ...c, ties: [...(c.ties || []), { i: handle, tension }] },
+                                    '固定点 ' + (handle + 1) + ' · 扎带 ' + tension,
+                                  )
+                                }
+                              >
+                                收紧扎带 · {tension}
+                              </button>
+                            </>
+                          )}
+                          <p>练习刻度 35–80。过松不能缩短悬空段，过紧会加快磨损。剪开后可移动。</p>
+                        </>
+                      )}
                       {['X 左右', 'Y 高度', 'Z 前后'].map((s, i) => (
                         <div key={s}>
                           {numberBox(s, currentVia[i], -150, 150, (n) => {
@@ -855,7 +1041,15 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
                       <button
                         className="wide"
                         onClick={() => {
-                          update({ ...c, via: c.via.filter((_, i) => i !== handle) }, '移除走线点')
+                          if (c.ties?.some((t) => t.i === handle)) return tell('请先剪开扎带。')
+                          update(
+                            {
+                              ...c,
+                              via: c.via.filter((_, i) => i !== handle),
+                              ties: c.ties?.map((t) => (t.i > handle ? { ...t, i: t.i - 1 } : t)),
+                            },
+                            '移除走线点',
+                          )
                           setHandle(-1)
                         }}
                       >
@@ -864,6 +1058,21 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
                     </>
                   )}
                 </>
+              )}
+              {plane && (
+                <div className="rigCard">
+                  <b>走线检查</b>　{c.ties?.length || 0} 条扎带
+                  <br />
+                  <span className={geometry.radius < geometry.limit ? 'bad' : ''}>
+                    最小弯曲半径{' '}
+                    {Number.isFinite(geometry.radius) ? fmt(geometry.radius) + ' mm' : '直线'} · 参考 ≥{' '}
+                    {fmt(geometry.limit)}
+                  </span>
+                  <br />
+                  最长悬空 {fmt(geometry.free)} mm　·　磨损 {fmt(c.wear || 0)}%<br />
+                  {geometry.free > 50 ? '可加走线点并用扎带分段固定。' : ''}
+                  {(c.wear || 0) >= 60 ? '损伤无法靠改线恢复，请换新料。' : ''}
+                </div>
               )}
               <div className="clipScale">裁线尺 · 路径 {fmt(need)} mm</div>
               <input
@@ -897,7 +1106,10 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
                 <button
                   className="wide"
                   onClick={() =>
-                    update({ ...c, cut: 0, ends: [blankEnd(), blankEnd()] }, '换新料，保留走线路径')
+                    update(
+                      { ...c, cut: 0, wear: 0, ties: [], ends: [blankEnd(), blankEnd()] },
+                      '换新料，保留走线路径',
+                    )
                   }
                 >
                   换新料
@@ -1088,10 +1300,10 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
       <aside className={'left ' + (open ? 'open' : '')}>
         <div className="leftTitle">
           <strong>整机工坊</strong>
-          <small>V3</small>
+          <small>{plane ? 'V4' : 'V3'}</small>
         </div>
         <div className="rigTabs">
-          {['端子 ' + Object.keys(pins).length, '线材 ' + rig.lines.length].map((s, i) => (
+          {['端子 ' + pinCount, '线材 ' + rig.lines.length].map((s, i) => (
             <button key={i} className={tab === i ? 'chosen' : ''} onClick={() => setTab(i)}>
               {s}
             </button>
@@ -1112,6 +1324,7 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
             Object.entries(boardNames).map(([part, name]) => {
               const list = Object.values(pins).filter(
                 (p) =>
+                  (!plane || plane.parts.includes(part)) &&
                   p.part === part &&
                   (portLabel(p.id) + name + p.id).toLowerCase().includes(q.toLowerCase()),
               )
@@ -1188,6 +1401,7 @@ export function RigLab({ rig, save, log, open, close, previous }: Props) {
           ))}
         </div>
         <RigView
+          host={plane}
           {...{
             rig,
             mode,

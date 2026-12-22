@@ -56,6 +56,10 @@ import './lab.css'
 import './electric.css'
 import { Electrical, emptyShop, validShop, type WorkshopSave } from './Electrical'
 import { RigLab } from './RigLab'
+import { Assembly } from './Aircraft'
+import { Bench } from './Bench'
+import { freshPlane, reference, validPlane, type Plane } from './airframe'
+import { positions } from './RigView'
 import { blankRig, validRig, type Rig } from './fabrication'
 const pages = ['部件图鉴', '装配工位', '调试实验室', '学习手册', '电路工坊', '整机工坊']
 const icons = [Box, Wrench, SlidersHorizontal, BookOpen, Cable, Workflow]
@@ -72,6 +76,9 @@ type RecordData = {
   wires?: Lead[]
   shop?: WorkshopSave
   rig?: Rig
+  plane?: Plane
+  demo?: Plane
+  sample?: boolean
 }
 const fresh: RecordData = { version: 1, index: 0, done: [], learned: [], log: [], notes: {}, guide: true }
 function validate(v: RecordData): RecordData {
@@ -96,6 +103,12 @@ function validate(v: RecordData): RecordData {
     !v.notes ||
     typeof v.notes !== 'object' ||
     Object.values(v.notes).some((s) => typeof s !== 'string')
+  )
+    throw Error()
+  if (
+    (v.plane !== undefined && !validPlane(v.plane)) ||
+    (v.demo !== undefined && !validPlane(v.demo)) ||
+    (v.sample !== undefined && typeof v.sample !== 'boolean')
   )
     throw Error()
   if (v.rig !== undefined && !validRig(v.rig)) throw Error()
@@ -144,6 +157,9 @@ const logo = (
   </svg>
 )
 function App() {
+  const [joined, join] = useState(true),
+    [jump, locate] = useState(''),
+    [serial, bump] = useState(0)
   const [returnToTask, setReturnToTask] = useState(false)
   const [save, setSave] = useState<RecordData>(restore),
     [page, setPage] = useState(0),
@@ -195,6 +211,7 @@ function App() {
     if (d.length === lesson.unit && !finished) log('接线完成 · ' + lesson.title)
   }
   const go = (i: number) => {
+    join(false)
     setReturnToTask(false)
     if (i === save.index) {
       setPractice(null)
@@ -219,15 +236,42 @@ function App() {
     } else if (index + 1 < course.length) go(index + 1)
     else go(save.index)
   }
-  const nav = (n: number) => {
+  const nav = (n: number, k = '') => {
     setReturnToTask(false)
     setSidebar(false)
     setModal('')
-    if (n === 1 || n === 2) {
-      if (n === 1) go(save.index < debugStart ? save.index : 0)
-      else go(save.index >= debugStart ? save.index : debugStart)
-    } else setPage(n)
+    locate(k)
+    join(true)
+    setPage(n)
   }
+  const connected = joined && [1, 2, 5].includes(page)
+  const plane = save.sample ? (save.demo ?? reference(positions)) : (save.plane ?? freshPlane())
+  const aircraftKey = (save.sample ? 'demo' : 'plane') + page + '-' + serial
+  const changePlane = (next: Plane, msg: string) => {
+    const entry = new Date().toLocaleTimeString() + '　' + msg
+    const value = { ...next, journal: [entry, ...next.journal].slice(0, 120) }
+    update(save.sample ? { demo: value } : { plane: value })
+    log((save.sample ? '样机' : '本机') + ' · ' + msg)
+  }
+  const replacePlane = (old = false) => {
+    if (
+      !confirm(
+        old
+          ? '用第三版的线材、螺钉和完整机身替换当前飞机？原工坊记录保留，螺钉需复紧。'
+          : save.sample
+            ? '恢复独立样机的出厂状态？'
+            : '清空本机装配和检测记录，从空底板开始？',
+      )
+    )
+      return
+    changePlane(
+      old ? reference(positions, save.rig) : save.sample ? reference(positions) : freshPlane(),
+      old ? '复制第三版工坊' : '重置飞机',
+    )
+    locate('')
+    bump((v) => v + 1)
+  }
+  const station = { plane, save: changePlane, to: nav, open: sidebar, close: () => setSidebar(false) }
   const select = (id: string) => {
     setPart(id)
     setTab(0)
@@ -393,7 +437,7 @@ function App() {
     </aside>
   )
   return (
-    <div className="app">
+    <div className={'app ' + (connected ? 'connected' : '')}>
       <header>
         <div className="brand">
           {logo}
@@ -415,17 +459,71 @@ function App() {
         <div className="profile">
           <button className="progress" onClick={() => setModal('档案')} title="学习档案">
             <i style={{ background: 'conic-gradient(var(--accent) ' + percent + '%,#e5e8eb 0)' }} />{' '}
-            <span>学习进度</span> {percent}%
+            <span>课程进度</span> {percent}%
           </button>
           <button className="help icon" title="使用说明" onClick={() => setModal('帮助')}>
             <CircleHelp size={19} />
           </button>
         </div>
       </header>
+      {connected && (
+        <div className="airStrip">
+          <strong>
+            <i />
+            {save.sample ? '独立样机' : '我的飞机'}
+          </strong>
+          <span>
+            STEREO　/　{plane.parts.length} 件　{plane.rig.screws.length} 颗螺钉　{plane.rig.lines.length}{' '}
+            根线　·　{plane.cycles} 周期
+          </span>
+          <button
+            onClick={() => {
+              update({
+                sample: !save.sample,
+                ...(!save.sample && !save.demo ? { demo: reference(positions) } : {}),
+              })
+              locate('')
+              setSidebar(false)
+            }}
+          >
+            {save.sample ? '返回我的飞机' : '体验独立样机'}
+          </button>
+          {save.sample && <button onClick={() => replacePlane()}>重置样机</button>}
+          <button
+            onClick={() => {
+              if (page === 5) {
+                join(false)
+                setSidebar(false)
+              } else
+                go(
+                  page === 1
+                    ? save.index < debugStart
+                      ? save.index
+                      : 0
+                    : save.index >= debugStart
+                      ? save.index
+                      : debugStart,
+                )
+            }}
+          >
+            {page === 5 ? '第三版练习' : '分步课程'}
+          </button>
+        </div>
+      )}
       {page !== 3 && (
         <button className="showMenu" onClick={() => setSidebar(!sidebar)}>
           <Menu size={18} />
-          {page === 0 ? '目录' : page === 4 ? '分区' : page === 5 ? '端子' : '流程'}
+          {connected && page === 1
+            ? '清单'
+            : connected && page === 2
+              ? '检测'
+              : page === 0
+                ? '目录'
+                : page === 4
+                  ? '分区'
+                  : page === 5
+                    ? '端子'
+                    : '流程'}
         </button>
       )}
       {sidebar && <div className="shade" onClick={() => setSidebar(false)} />}
@@ -520,14 +618,51 @@ function App() {
                   返回第 {index + 1} 步
                 </button>
               ) : (
-                <button className="primary" onClick={() => go(save.index)}>
-                  {startLabel}
-                  <ArrowRight />
-                </button>
+                <div className="airEntry">
+                  <button className="primary" onClick={() => nav(1)}>
+                    {save.sample
+                      ? '继续独立样机'
+                      : plane.parts.length === 1
+                        ? '从空底板装机'
+                        : '继续我的飞机'}{' '}
+                    <ArrowRight />
+                  </button>
+                  <button onClick={() => go(save.index)} aria-label={startLabel}>
+                    分步课程 · {startLabel}
+                  </button>
+                </div>
               )}
             </div>
           </aside>
         </main>
+      ) : connected && page === 1 ? (
+        <Assembly
+          key={aircraftKey}
+          {...station}
+          jump={jump}
+          reset={() => replacePlane()}
+          copy={() => replacePlane(true)}
+          hasOld={!!save.rig && !save.sample}
+        />
+      ) : connected && page === 2 ? (
+        <Bench key={aircraftKey} {...station} />
+      ) : connected && page === 5 ? (
+        <RigLab
+          key={aircraftKey}
+          plane={plane}
+          jump={jump}
+          to={nav}
+          rig={plane.rig}
+          previous={[]}
+          save={(rig) => {
+            const changed = rig.screws !== plane.rig.screws || rig.lines !== plane.rig.lines
+            const value = { ...plane, rig, checks: changed ? [] : plane.checks }
+            update(save.sample ? { demo: value } : { plane: value })
+          }}
+          log={(s) => log((save.sample ? '样机' : '本机') + ' · ' + s)}
+          open={sidebar}
+          close={station.close}
+        />
       ) : page === 5 ? (
         <RigLab
           rig={save.rig ?? blankRig}
@@ -734,6 +869,10 @@ function App() {
               />
             ) : modal === '帮助' ? (
               <>
+                <p>
+                  第四版默认共用一架飞机。在装配工位逐件安装，整机工坊走线并测量，调试实验室模拟上电、耐久和复测。每次换站都会断供。右上方可体验独立样机，返回后继续自己的装机进度。
+                </p>
+                <p>分步课程和第三版练习保留原档，点顶部工位即可返回共用飞机。</p>
                 <p>第一次接触无人机？先读学习手册中的新手术语，了解供电、控制和数据各自的路径。</p>
                 <p>1　打开部件图鉴。点模型、标注或目录，切换爆炸图和单件，读完做一道自测。</p>
                 <p>
@@ -768,7 +907,11 @@ function App() {
             ) : (
               <>
                 <p>
-                  主线 {count} / {total} 项　·　图鉴自测 {save.learned.length} / {parts.length}
+                  当前{save.sample ? '样机' : '飞机'}已装 {plane.parts.length} 件、
+                  {plane.rig.screws.length} 颗螺钉、{plane.rig.lines.length} 根线，累计 {plane.cycles}{' '}
+                  周期。
+                  <br />
+                  课程主线 {count} / {total} 项　·　图鉴自测 {save.learned.length} / {parts.length}
                 </p>
                 <button className="primary" onClick={() => go(save.index)}>
                   {startLabel}　{course[save.index]?.title}

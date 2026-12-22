@@ -45,6 +45,7 @@ const change = async (name, n) => {
 try {
   await page.goto(pathToFileURL(resolve('release/OmniNxt Stereo.html')).href)
   await click('整机工坊')
+  await click('第三版练习')
   await expect(loc('.rigStage canvas')).toBeVisible()
   await shot('rig')
   await dot('X+').dragTo(dot('OP'))
@@ -110,6 +111,7 @@ try {
   await read('OL')
   await page.reload()
   await click('整机工坊')
+  await click('第三版练习')
   await click('线材 1')
   await expect(loc('.rigLine')).toHaveCount(1)
   await loc('.rigLine').first().click()
@@ -166,6 +168,7 @@ try {
   await loc('input[type=file]').setInputFiles(file)
   await expect(loc('.toast')).toContainText('已恢复')
   await click('整机工坊')
+  await click('第三版练习')
   await click('测量')
   await click('通断')
   await pair('OP', 'JP')

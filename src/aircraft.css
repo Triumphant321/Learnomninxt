@@ -1,0 +1,368 @@
+.airStrip,
+.airStatus,
+.airStrip strong,
+.telemetry span,
+.scope > div,
+.airRead,
+.noProp,
+.airList button,
+.airPart,
+.checkGrid span {
+  display: flex;
+  align-items: center;
+}
+.airStrip {
+  height: 42px;
+  flex: none;
+  padding: 0 2vw;
+  gap: 12px;
+  background: #183345;
+  color: #bed2df;
+  font-size: 12px;
+}
+.airStrip strong {
+  color: white;
+  font-size: 13px;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.airStrip strong i,
+.telemetry span:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #51dbc2;
+  margin-right: 8px;
+}
+.airStrip span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.airStrip button {
+  font-size: 12px;
+  color: white;
+  border: 1px solid #ffffff40;
+  padding: 5px 11px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.airStrip button:hover {
+  background: #ffffff20;
+}
+.airStrip button:first-of-type {
+  margin-left: auto;
+}
+.airEntry {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.airEntry button:not(.primary) {
+  color: #55667a;
+  font-size: 13px;
+  padding: 6px;
+}
+.airStatus {
+  padding: 8px 7px;
+  width: 100%;
+  gap: 20px;
+  justify-content: space-evenly;
+  white-space: nowrap;
+  color: #6c798b;
+  font-size: 12px;
+}
+.airStatus b {
+  font: bold 14px Consolas;
+  color: #284559;
+  padding-left: 4px;
+}
+.airList button {
+  width: 100%;
+  padding: 10px;
+  gap: 9px;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 7px;
+  line-height: 1.45;
+  color: #414f62;
+}
+.airList button span {
+  flex: 1;
+}
+.airList button svg,
+.checkGrid svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.airList button small {
+  font: 12px Consolas;
+  color: #8c9fb1;
+}
+.airList button:hover {
+  background: #f4f7fa;
+}
+.airPart {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  color: #1d536e;
+  background: #edf6fa;
+  padding: 14px;
+  border-radius: 9px;
+  margin: 10px 0;
+}
+.airPart span {
+  font-size: 16px;
+  font-weight: 650;
+}
+.airPart small {
+  font-size: 12px;
+}
+.airAdvice {
+  margin: 18px 0 14px;
+  border-top: 1px solid #e0e6ec;
+  padding-top: 16px;
+}
+.rigPanel details summary {
+  font-size: 13px;
+  color: #416586;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.rigStage button.landHere,
+.rotorTag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 40px;
+  background: #118c79;
+  color: white;
+  font: 600 20px/1 sans-serif;
+  z-index: 4;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 7px #12a28a35,
+    0 2px 13px #17333e28;
+}
+.landHere {
+  width: 34px;
+  height: 34px;
+}
+.rigStage button.landHere:hover {
+  background: #09af90;
+}
+.rotorTag {
+  padding: 10px 15px;
+  font-size: 15px;
+}
+.rigStage button.dragPart {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  border-radius: 10px;
+  color: #a73f0c;
+  border: 1px solid #f9ae7c;
+  box-shadow: 0 4px 16px #20374820;
+  padding: 12px 19px;
+  font-weight: bold;
+  cursor: grab;
+  white-space: nowrap;
+  touch-action: none;
+}
+.rigStage button.dragPart:active {
+  opacity: 0.3;
+  cursor: grabbing;
+}
+.torqueBar {
+  position: relative;
+  margin: 16px 9px 2px;
+  height: 8px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #ffcf83 0 53.333%, #29b998 53.333% 80%, #ed725e 80%);
+}
+.torqueBar i {
+  position: absolute;
+  width: 4px;
+  height: 14px;
+  background: #142e41;
+  top: -3px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+}
+.rigPanel .bad {
+  color: #bb3d27;
+}
+.telemetry {
+  justify-content: space-around;
+  gap: 14px;
+}
+.telemetry span {
+  white-space: nowrap;
+  color: #69788b;
+  font-size: 12px;
+  padding-block: 9px;
+}
+.telemetry span:before {
+  background: #b2c2cf;
+  margin-right: 5px;
+}
+.telemetry span.up {
+  font-weight: bold;
+  color: #0a7764;
+}
+.telemetry span.up:before {
+  background: #0fbda2;
+  box-shadow: 0 0 0 3px #10bd9d21;
+}
+.scope {
+  background: #142e40;
+  border-radius: 12px;
+  color: #d2e3ec;
+  margin: 10px 0 18px;
+  padding: 14px;
+  font-size: 12px;
+}
+.scope b {
+  font: bold 16px Consolas;
+  color: #7cf5d9;
+}
+.scope > div,
+.airRead {
+  justify-content: space-between;
+}
+.trace {
+  width: 100%;
+  height: 62px;
+  margin: 6px 0;
+}
+.checkTitle {
+  margin: 20px 6px 12px;
+  font-size: 13px;
+  font-weight: bold;
+}
+.checkGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 3px;
+}
+.checkGrid span {
+  border-radius: 6px;
+  gap: 3px;
+  font-size: 12px;
+  background: #f2f5f8;
+  color: #667387;
+  padding: 7px 10px;
+}
+.checkGrid span.pass {
+  background: #e1f8f2;
+  color: #067560;
+}
+.checkCopy,
+.airLog {
+  font-size: 12px;
+  color: #718091;
+  line-height: 1.75;
+  margin: 10px 5px;
+  overflow-wrap: anywhere;
+}
+.airLog,
+.airRead {
+  padding: 9px 0;
+  border-bottom: 1px solid #e6edf1;
+}
+.airRead b {
+  color: #285674;
+}
+.noProp {
+  margin: 12px 0;
+  gap: 6px;
+}
+.noProp input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.rigFoot button.kill {
+  color: #b42e13;
+  background: #fff2eb;
+}
+.rigGuide.report {
+  background: #e6f4f4;
+  color: #184c54;
+}
+.rigPanel button.wearRow {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+}
+.wearRow i {
+  background: #e1edf2;
+  height: 4px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.wearRow i b {
+  display: block;
+  height: 4px;
+  background: #eb732d;
+}
+@media (max-width: 1040px) {
+  .connected .showMenu {
+    margin-top: 42px;
+  }
+  .airStatus {
+    gap: 11px;
+  }
+  .airStatus b {
+    font-size: 12px;
+  }
+}
+@media (max-width: 735px) {
+  .airStrip {
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .airStrip button {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .airStrip span {
+    display: none;
+  }
+  .airStatus {
+    gap: 10px;
+  }
+  .airStatus span {
+    font-size: 11px;
+  }
+  .rigFoot {
+    padding: 8px;
+  }
+  .v4 .rigFoot button {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .v4 .rigFoot b {
+    font-size: 12px;
+  }
+  .v4 .rigFoot span {
+    margin-left: 0;
+  }
+  .telemetry {
+    gap: 10px;
+  }
+  .telemetry span {
+    font-size: 11px;
+  }
+  .connected .rigGuide {
+    line-height: 1.5;
+  }
+}

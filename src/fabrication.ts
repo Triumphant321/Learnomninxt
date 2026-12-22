@@ -71,7 +71,7 @@ export function makeCable(a: string, b: string, stockId = 0, color = stock[stock
   return { a, b, via: [], stock: stockId, color, cut: 0, ends: [blankEnd(), blankEnd()] }
 }
 export const sidePin = (c: Cable, i: number) => (i === 0 ? c.a : c.b)
-export const labelLine = (c: Cable) => pinName(c.a) + ' ↔ ' + pinName(c.b)
+export const labelLine = (c: Lead) => pinName(c.a) + ' ↔ ' + pinName(c.b)
 export type Space = Record<string, V>
 export function pinPositions(at: Record<string, V>): Space {
   return Object.fromEntries(Object.values(pins).map((p) => [p.id, new V(...p.xyz).add(at[p.part])]))
