@@ -1,0 +1,132 @@
+/* Whole airframe shop */
+@media(min-width:831px){
+ nav{gap:clamp(12px,1.9vw,36px)}
+ nav button{font-size:14px;gap:6px}
+}
+@media(min-width:831px) and (max-width:1040px){
+ nav button{font-size:13px}
+ nav button svg{display:none}
+ nav{gap:13px}
+}
+@media(max-width:570px){
+ nav button{font-size:11px;gap:0}
+ header{padding-inline:8px}
+ nav button svg{display:none}
+}
+.wholeRig{--blue:#2260a0;--dark:#193041}
+.wholeRig button{font-size:13px}
+.wholeRig button:focus-visible{outline:2px solid #3280c6}
+.wholeRig .leftTitle small{color:#c5470c;background:var(--soft);font:bold 12px Consolas;padding:4px 8px;border-radius:6px}
+.rigTabs,.rigTools,.rigCamera,.rigFoot,.rigRow,.rigColors,.rigPair,.rigTune,.rigNumber,.rigGuide{display:flex;align-items:center;gap:6px}
+.rigTabs{background:#eff3f7;padding:4px;border-radius:9px;margin-bottom:12px}
+.rigTabs button,.rigTools button,.rigCamera button,.rigFoot button,.rigPanel button:not(.primary){min-height:32px;border-radius:7px;border:1px solid var(--line);color:#405267;background:white;gap:5px;padding:5px 9px}
+.rigTabs button{flex:1;background:none;border:0}
+.wholeRig button.chosen,.wholeRig button.chosen:hover,.rigTools button.chosen{color:#be440f;background:#fff2e9;border-color:#ffa779}
+.rigTabs button.chosen{background:white;box-shadow:var(--shadow)}
+.rigList{margin-top:6px}
+.rigList section{border-bottom:1px solid #edf0f3;padding:0 0 9px;margin-bottom:6px}
+.rigList .rigBoard{width:100%;padding:8px;justify-content:space-between;font-weight:650;border-radius:6px;margin-bottom:4px}
+.rigBoard svg{color:#79879a}
+.rigList section>div{display:flex;gap:4px;flex-wrap:wrap;padding:0 3px}
+.rigList [data-port]{border:1px solid #e0e6ed;gap:5px;padding:6px 7px;border-radius:5px;font-size:11px;color:#45546a}
+.rigList [data-port] i{width:7px;height:7px;border-radius:50%}
+.rigLine{width:100%;padding:12px 8px;justify-content:flex-start;text-align:left;border-radius:7px;color:#45546a;line-height:1.65}
+.rigLine b{border-left:4px solid;padding:5px 0 5px 6px;font:600 12px Consolas}
+.rigLine span{flex:1;font-size:12px}
+.rigStatus{padding:16px 5px;border-top:1px solid var(--line);color:#718194;text-align:center}
+.wholeRig .desk{background:radial-gradient(circle,#bac4ce72 .84px,transparent .97px) center/21px 21px,radial-gradient(ellipse at 48% 42%,#fcfdfe,#eaf0f6);isolation:isolate;container-type:inline-size}
+.rigTools{background:white;padding:10px 14px;overflow:auto;border-bottom:1px solid var(--line);flex:none}
+.rigTools button{flex:1;white-space:nowrap;font-weight:600;min-height:37px;border-color:transparent}
+.rigTools button svg,.rigFoot button svg,.rigCamera button svg,.rigPanel button svg{width:16px;height:16px}
+.rigStage{position:relative;flex:1;overflow:hidden;touch-action:none;min-height:180px}
+.rigStage canvas{position:absolute;inset:0;cursor:grab}
+.rigStage canvas:active{cursor:grabbing}
+.rigCamera{position:absolute;top:13px;left:15px;right:15px;gap:3px;z-index:9;pointer-events:none}
+.rigCamera button{min-height:31px;padding:5px 8px;font-size:12px;box-shadow:0 1px 4px #293d4d09;pointer-events:auto}
+.rigCamera button:nth-last-child(2){margin-left:auto}
+.rigDot{position:absolute;transform:translate(-50%,-50%);touch-action:none;border-radius:50%;z-index:2;width:20px;height:20px;box-shadow:0 1px 4px #20384657;font:700 12px Consolas;cursor:crosshair;transition:none}
+.rigDot.pad{width:10px;height:10px;background:var(--pad);border:1.4px solid white;outline:1px solid #3341557a}
+.rigDot.pad.dim{opacity:.52;z-index:1}
+.rigDot.pad.active,.rigDot.pad.over,.rigDot.pad:hover{outline:2px solid #ff6c24;box-shadow:0 0 0 5px #ff944a57;z-index:4;opacity:1}
+.rigDot.hole,.rigDot.knot,.rigDot.end{background:#fff9f4;color:#c4460a;border:1.5px solid #f97327}
+.rigDot.knot{width:24px;height:24px;color:white;background:#1d6798;border:2px solid white;cursor:move;z-index:4}
+.rigDot.knot.add{background:#ff6c20;font-size:18px;z-index:3}
+.rigDot.knot.selected{box-shadow:0 0 0 4px #459dd14a}
+.rigDot.hole.filled{background:#d9f9eb;border-color:#0d9c73;color:#136455}
+.rigDot.end{width:24px;height:24px}
+.rigDot.hole.active,.rigDot.hole:hover,.rigDot.end.active,.rigDot.end:hover{color:white;background:#f8681e;z-index:5;box-shadow:0 0 0 4px #ff955566}
+.rigDot.conflict{width:21px;height:21px;background:#c62f25;color:white;border:1px solid white;font-size:11px}
+.rigDot.conflict:hover{background:#9d241b;z-index:6}
+.rigCompass,.rigTooltip{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#718297;font-size:11px;pointer-events:none}
+.rigTooltip{background:#192f43f2;color:white;bottom:35px;padding:8px 12px;border-radius:6px;z-index:12;font-size:12px}
+.rigGuide{background:#f7fafc;border-block:1px solid var(--line);line-height:1.75;padding:9px 16px;font-size:12px;color:#3c556d;min-height:42px;gap:9px}
+.rigGuide:before{content:'';border-radius:50%;width:6px;height:6px;background:var(--accent);flex:none}
+.rigFoot{background:white;padding:10px 16px;gap:6px;color:var(--green);font-size:12px}
+.rigFoot b{color:#31485e;font:600 14px Consolas,'Microsoft YaHei';margin-left:auto}
+.rigFoot span{margin-left:6px}
+.rigPanel{padding:2px 0 20px;font-size:13px}
+.rigPanel h2{font-size:21px;margin:6px 0 15px}
+.rigPanel h3{font-size:14px;padding:0;margin:18px 0 10px}
+.rigPanel p,.rigList p{color:#647387;line-height:1.8;font-size:13px;margin:10px 0 15px}
+.rigPanel select,.rigPanel input[type=number]{font:inherit;color:#34465a;border:1px solid #d4dce6;border-radius:7px;background:white;padding:7px 9px;min-height:35px}
+.rigPanel select{width:100%;margin-bottom:6px}
+.rigPanel input[type=number]{width:90px}
+.rigPanel input[type=range]{margin:8px 0;width:100%;accent-color:#ea621f}
+.rigNumber{margin:7px 0;justify-content:space-between;color:#485970}
+.rigRow,.rigColors{margin:9px 0}
+.rigPanel .rigRow button{flex:1;font-size:12px;min-height:35px}
+.rigRow.knots{flex-wrap:wrap}
+.rigRow.knots button{flex:0 0 30px;min-height:28px}
+.rigPanel button.wide,.rigPanel button.primary,.rigPanel button.rigIssue{margin:5px 0;width:100%;min-height:36px}
+.rigPanel button.primary{min-height:41px}
+.rigPanel button.rigIssue{justify-content:flex-start;text-align:left;line-height:1.5;font-size:12px}
+.rigIssue b{color:#be3722;min-width:19px}
+.rigPanel button:not(.primary):hover:not(:disabled),.rigTools button:hover,.rigFoot button:hover,.rigCamera button:hover,.rigList button:hover{background:#fff5ec;border-color:#ffae85;color:#ca4811}
+.rigStocks{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.rigPanel .rigStocks button{display:flex;flex-direction:column;min-height:83px;font-weight:600;justify-content:flex-end;padding:10px}
+.rigStocks i{width:75%;border-radius:10px;box-shadow:inset 0 -2px 2px #0002}
+.rigStocks small{font:12px Consolas;color:#6e7f90}
+.rigColors{gap:8px;margin-top:14px}
+.rigColors button[title]{border-radius:50%;width:24px;min-height:24px;height:24px;padding:0;color:white;border:1px solid #232f4126}
+.rigPair{padding:9px 2px;border-bottom:1px solid var(--line);gap:10px;color:#526478}
+.rigPair strong{background:#eff4f8;color:#506375;padding:4px 8px;border-radius:4px;font:600 12px Consolas}
+.rigBadge{font:600 12px/1.6 Consolas,'Microsoft YaHei';color:#c64f19}
+.rigCard,.rigGood{line-height:1.85;padding:11px 13px;font-size:13px;background:#eff4f8;border-radius:8px;margin-block:11px;color:#364f64}
+.rigGood{color:#117958;background:#ebfaf2}
+.rigPanel .bad,.rigPanel button.bad{color:#b93624;background:#fff0eb}
+.rigLCD{padding:13px 16px;background:#1c303b;border-radius:10px;color:#aff7cf}
+.rigLCD output{font:bold 27px/1.4 Consolas;display:block;text-align:right}
+.rigNote{border-top:1px solid #e2e9ee;padding-top:8px}
+.rigTune{margin-top:10px}
+.rigPanel button.ironButton{touch-action:none;user-select:none}
+.stripView{border-radius:8px;padding:20px 15px;background:radial-gradient(circle,#65809a33 .8px,transparent 1px) center/12px 12px,#f0f4f7;display:flex;align-items:center}
+.stripView i{height:17px;border-radius:0 3px 3px 0;box-shadow:inset 0 -4px 5px #0003}
+.stripView span{height:10px;flex:1;background:repeating-linear-gradient(0deg,#b7581d,#ffba78 2px,#cc692a 3px)}
+.heatGauge,.sectionBar{height:12px;border-radius:4px;background:linear-gradient(90deg,#c1d2e6 42%,#55c396 42% 90%,#ff7550 90%);margin:6px 0 10px;position:relative}
+.heatGauge i{display:block;height:100%;border-right:3px solid #1d3040;background:#26384a38}
+.sectionBar{background:#cedee6;height:22px}
+.sectionBar>*{display:block;position:absolute}
+.sectionBar i{height:100%;background:#7294b1}
+.sectionBar b{height:100%;width:3px;background:#db3324}
+.sectionBar span{height:6px;top:8px;background:#233446}
+@container(max-width:720px){
+ .rigTools{padding:7px;gap:2px}
+ .rigTools button{padding:5px;font-size:12px}
+ .rigTools button svg{display:none}
+}
+@container(max-width:490px){
+ .rigTools button{font-size:11px;padding-inline:2px}
+ .rigCamera{left:5px;right:5px}
+ .rigCamera button{font-size:11px;padding-inline:6px}
+ .rigCamera button:nth-child(4),.rigCamera button:nth-child(5){display:none}
+ .rigGuide{padding:7px 10px}
+ .rigCompass{font-size:10px}
+}
+@media(max-width:1040px){
+ .wholeRig .rigTools{padding-left:82px;min-height:56px}
+}
+@media(max-width:735px){
+ .wholeRig .desk{min-height:490px;height:65vh}
+ .wholeRig .rigTools{padding-left:6px;padding-top:46px;min-height:86px}
+ .wholeRig .right{min-height:300px}
+}

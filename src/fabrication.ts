@@ -23,8 +23,12 @@ export const boardNames: Record<string, string> = {
   motor2: 'M3',
   motor3: 'M4',
 }
+export const portLabel=(id:string)=>{
+ const prefix=/^F[0-6]|^FNC/.test(id)?'8P ':['FG','FV','FT','FR'].includes(id)?'RC ':['TG','TV','TR','TT'].includes(id)?'T2 ':id==='UG'?'串口 ':''
+ return prefix+pins[id].label
+}
 export const pinName = (id: string) =>
-  id ? boardNames[pins[id].part] + ' · ' + pins[id].label : '未放置'
+  id ? boardNames[pins[id].part] + ' · ' + portLabel(id) : '未放置'
 export const method = (p: string) =>
   ['HOST', 'USB2', 'DC'].includes(p)
     ? '插接'
@@ -89,7 +93,7 @@ export function route(c: Cable, pos: Space) {
   const anchors = [pos[c.a], ...c.via.map((v) => new V(...v)), pos[c.b]]
   const need = pathLength(anchors)
   // Distribute free length over the spans. An arch on each span fits its allocated arc length.
-  const ratio = c.cut && need > 0.001 ? Math.min(c.cut / need, 2) : 1
+  const ratio = c.cut && need > 0.001 ? c.cut / need : 1
   const path = [anchors[0]],
     handles: V[] = []
   for (let i = 1; i < anchors.length; i++) {
@@ -108,7 +112,7 @@ export function route(c: Cable, pos: Space) {
       )
     if (ratio > 1 && d > 0.001) {
       let lo = 0,
-        hi = d
+        hi = d*ratio
       for (let k = 0; k < 13; k++) {
         const y = (lo + hi) / 2
         if (pathLength(arch(y)) < d * ratio) lo = y

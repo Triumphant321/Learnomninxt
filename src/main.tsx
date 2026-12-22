@@ -31,7 +31,7 @@ import {
   Info,
   GraduationCap,
   SlidersHorizontal,
-  Cable,
+  Cable, Workflow,
 } from 'lucide-react'
 import { groups, parts, byId, sources } from './parts'
 import { course, debugStart, total, completed, mix, chapters } from './course'
@@ -54,8 +54,10 @@ import './style.css'
 import './lab.css'
 import './electric.css'
 import { Electrical, emptyShop, validShop, type WorkshopSave } from './Electrical'
-const pages = ['部件图鉴', '装配工位', '调试实验室', '学习手册', '电路工坊']
-const icons = [Box, Wrench, SlidersHorizontal, BookOpen, Cable]
+import {RigLab} from './RigLab'
+import {blankRig,validRig,type Rig} from './fabrication'
+const pages = ['部件图鉴', '装配工位', '调试实验室', '学习手册', '电路工坊','整机工坊']
+const icons = [Box, Wrench, SlidersHorizontal, BookOpen, Cable, Workflow]
 const fmt = (n: number) => String(n).padStart(2, '0')
 const key = 'omninxt-class-1'
 type RecordData = {
@@ -68,6 +70,7 @@ type RecordData = {
   guide: boolean
   wires?: Lead[]
   shop?: WorkshopSave
+  rig?:Rig
 }
 const fresh: RecordData = { version: 1, index: 0, done: [], learned: [], log: [], notes: {}, guide: true }
 function validate(v: RecordData): RecordData {
@@ -94,6 +97,7 @@ function validate(v: RecordData): RecordData {
     Object.values(v.notes).some((s) => typeof s !== 'string')
   )
     throw Error()
+  if(v.rig!==undefined&&!validRig(v.rig))throw Error()
   if (v.shop !== undefined && !validShop(v.shop)) throw Error()
   const w = v.wires === undefined ? scaffold(v.index, v.done) : v.wires
   if (!validHarness(w)) throw Error()
@@ -420,7 +424,7 @@ function App() {
       {page !== 3 && (
         <button className="showMenu" onClick={() => setSidebar(!sidebar)}>
           <Menu size={18} />
-          {page === 0 ? '目录' : page === 4 ? '分区' : '流程'}
+          {page === 0 ? '目录' : page === 4 ? '分区' : page===5?'端子':'流程'}
         </button>
       )}
       {sidebar && <div className="shade" onClick={() => setSidebar(false)} />}
@@ -523,6 +527,8 @@ function App() {
             </div>
           </aside>
         </main>
+      ) : page===5 ? (
+        <RigLab rig={save.rig??blankRig} save={rig=>update({rig})} log={log} open={sidebar} close={()=>setSidebar(false)} previous={shop.w}/>
       ) : page === 4 ? (
         <Electrical
           wires={shop.w}
@@ -734,6 +740,7 @@ function App() {
                 <p>
                   5　电路工坊独立保存。可选故障任务，先测量并记录，修复后再复测。用黑笔接参考点，红笔接测点，切换分区能保留测点。
                 </p>
+                <p>6　整机工坊支持跨板自由布线。选线材和两端，拖动 ＋ 调走线，裁线后分别加工 A、B。选「螺钉」试装，最后点「查干涉」。工坊内的尺寸和加热条只供练习。</p>
                 <div className="tip">
                   <strong>
                     <TriangleAlert />
