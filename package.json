@@ -7,8 +7,8 @@
     "build": "tsc --noEmit && vite build && node inline.mjs",
     "test": "node --test tests/*.test.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "test:offline": "node tests/offline.mjs && node tests/workshop.mjs && node tests/rig.mjs && node tests/aircraft.mjs",
-    "test:full": "node tests/aircraft.mjs --full",
+    "test:offline": "node tests/offline.mjs && node tests/workshop.mjs && node tests/rig.mjs && node tests/aircraft.mjs && node tests/ground.mjs",
+    "test:full": "node tests/aircraft.mjs --full && node tests/ground.mjs --handmade",
     "test:layout": "node tests/layout.mjs",
     "check": "npm run build && npm test && npm run test:offline && npm run test:layout",
     "format": "prettier --write src tests inline.mjs tsconfig.json"

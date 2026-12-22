@@ -334,7 +334,7 @@ export class Flight {
     if (this.action === '待命' && s.stickT > -0.8 && s.rc) this.command('手动')
     if (this.action === '待命') {
       if (s.t >= 15) this.finish('地面超时上锁')
-      if (this.step % 10 === 0) this.sample()
+      if (!this.done && this.step % 10 === 0) this.sample()
       return
     }
     if (this.action === '航线') {

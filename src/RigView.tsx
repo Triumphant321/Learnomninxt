@@ -51,6 +51,7 @@ export type Host = {
   ccw?: boolean
   shake?: number
   tilt?: number
+  pose?: [number, number, number]
   solid?: boolean
 }
 export function installedSkins(host?: Host) {
@@ -136,7 +137,13 @@ function bead(g: T.Group, p: T.Vector3, r: number, color: string, line?: number,
   g.add(m)
   return m
 }
-function paint(group: T.Group, p: Props) {
+export function paint(
+  group: T.Group,
+  p: Pick<
+    Props,
+    'rig' | 'host' | 'mode' | 'index' | 'end' | 'heating' | 'cooling' | 'bolt' | 'black' | 'red'
+  >,
+) {
   releaseMeshes(group)
   const positions = oriented(p.host?.yaw)
   p.rig.lines.forEach((c, i) => {
@@ -580,7 +587,10 @@ export function RigView(p: Props) {
       for (const child of loom.children) child.visible = !only || child.userData.line === state.index
       bench.rotation.z =
         ((host?.tilt || 0) * Math.PI) / 180 + (host?.shake || 0) * 0.0014 * Math.sin(time * 0.064)
-      floor.visible = !host?.tilt
+      bench.rotation.x = host?.pose?.[0] || 0
+      bench.rotation.y = host?.pose?.[1] || 0
+      if (host?.pose) bench.rotation.z = host.pose[2]
+      floor.visible = !host?.tilt && !host?.pose
       const isEnd = near && state.mode === 'ends' && !!line
       const isBolt = near && state.mode === 'bolt'
       // Only isolate the working part at close range. Keep original geometry for collision tests.
@@ -669,6 +679,9 @@ export function RigView(p: Props) {
     p.host?.shake,
     p.host?.spin,
     p.host?.tilt,
+    p.host?.pose?.[0],
+    p.host?.pose?.[1],
+    p.host?.pose?.[2],
     solo,
     p.mode,
     p.index,

@@ -124,6 +124,13 @@ test('wrong prop, attitude, trim, gain and radio mapping alter actual response',
   weak.channels[0].reverse = true
   assert.equal(mapped(weak, [1, 0, 0, 0])[0], -1)
 })
+test('automatic ground disarm logs one terminal sample and survives reload', () => {
+  const f = start()
+  run(f, 16, [0, 0, -1, 0])
+  assert.equal(f.log.result, '地面超时上锁')
+  assert.ok(validLog(JSON.parse(JSON.stringify(f.log))))
+  assert.equal(f.log.samples.filter((s) => s.t === 15).length, 1)
+})
 test('loss timeout, backup landing and observable voltage and motor samples', () => {
   const f = start()
   f.command('起飞')

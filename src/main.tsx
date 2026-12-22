@@ -58,11 +58,15 @@ import { Electrical, emptyShop, validShop, type WorkshopSave } from './Electrica
 import { RigLab } from './RigLab'
 import { Assembly } from './Aircraft'
 import { Bench } from './Bench'
+import { Ground } from './Ground'
+import { validController, newCal } from './avionics'
+import { validLog } from './dynamics'
+import { PlaneTakeoff } from 'lucide-react'
 import { freshPlane, reference, validPlane, type Plane } from './airframe'
 import { positions } from './RigView'
 import { blankRig, validRig, type Rig } from './fabrication'
-const pages = ['部件图鉴', '装配工位', '调试实验室', '学习手册', '电路工坊', '整机工坊']
-const icons = [Box, Wrench, SlidersHorizontal, BookOpen, Cable, Workflow]
+const pages = ['部件图鉴', '装配工位', '调试实验室', '学习手册', '电路工坊', '整机工坊', '飞控地面站']
+const icons = [Box, Wrench, SlidersHorizontal, BookOpen, Cable, Workflow, PlaneTakeoff]
 const fmt = (n: number) => String(n).padStart(2, '0')
 const key = 'omninxt-class-1'
 type RecordData = {
@@ -111,6 +115,14 @@ function validate(v: RecordData): RecordData {
     (v.sample !== undefined && typeof v.sample !== 'boolean')
   )
     throw Error()
+  for (const plane of [v.plane, v.demo]) {
+    const c = plane?.controller
+    if (
+      c !== undefined &&
+      (!validController(c) || !Array.isArray(c.logs) || c.logs.length > 5 || !c.logs.every(validLog))
+    )
+      throw Error()
+  }
   if (v.rig !== undefined && !validRig(v.rig)) throw Error()
   if (v.shop !== undefined && !validShop(v.shop)) throw Error()
   const w = v.wires === undefined ? scaffold(v.index, v.done) : v.wires
@@ -250,6 +262,14 @@ function App() {
   const changePlane = (next: Plane, msg: string) => {
     const entry = new Date().toLocaleTimeString() + '　' + msg
     const value = { ...next, journal: [entry, ...next.journal].slice(0, 120) }
+    if (page !== 6 && next.controller && (plane.parts !== next.parts || plane.rig !== next.rig)) {
+      value.controller = { ...next.controller, tested: 0 }
+      if (!next.parts.includes('fc')) value.controller.cal = newCal()
+      if (!next.parts.includes('rx')) {
+        value.controller.bound = false
+        value.controller.rcTest = false
+      }
+    }
     update(save.sample ? { demo: value } : { plane: value })
     log((save.sample ? '样机' : '本机') + ' · ' + msg)
   }
@@ -436,6 +456,21 @@ function App() {
       )}
     </aside>
   )
+  if (page === 6)
+    return (
+      <Ground
+        key={aircraftKey}
+        {...station}
+        demo={!!save.sample}
+        stored={stored}
+        toggle={() =>
+          update({
+            sample: !save.sample,
+            ...(!save.sample && !save.demo ? { demo: reference(positions) } : {}),
+          })
+        }
+      />
+    )
   return (
     <div className={'app ' + (connected ? 'connected' : '')}>
       <header>
@@ -656,7 +691,15 @@ function App() {
           previous={[]}
           save={(rig) => {
             const changed = rig.screws !== plane.rig.screws || rig.lines !== plane.rig.lines
-            const value = { ...plane, rig, checks: changed ? [] : plane.checks }
+            const value = {
+              ...plane,
+              rig,
+              checks: changed ? [] : plane.checks,
+              controller:
+                changed && plane.controller
+                  ? { ...plane.controller, tested: 0, rcTest: false }
+                  : plane.controller,
+            }
             update(save.sample ? { demo: value } : { plane: value })
           }}
           log={(s) => log((save.sample ? '样机' : '本机') + ' · ' + s)}
@@ -873,6 +916,9 @@ function App() {
                   第四版默认共用一架飞机。在装配工位逐件安装，整机工坊走线并测量，调试实验室模拟上电、耐久和复测。每次换站都会断供。右上方可体验独立样机，返回后继续自己的装机进度。
                 </p>
                 <p>分步课程和第三版练习保留原档，点顶部工位即可返回共用飞机。</p>
+                <p>
+                  第五版新增「飞控地面站」。完成装配后从概览进入固件页面，一步步查看设备设置与解锁检查。可在独立样机上演练，选择飞行视图滑动解锁，结束后从分析页回看。仅为仿真，请勿照搬参数。
+                </p>
                 <p>第一次接触无人机？先读学习手册中的新手术语，了解供电、控制和数据各自的路径。</p>
                 <p>1　打开部件图鉴。点模型、标注或目录，切换爆炸图和单件，读完做一道自测。</p>
                 <p>

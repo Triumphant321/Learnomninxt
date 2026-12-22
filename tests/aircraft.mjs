@@ -4,7 +4,7 @@ import { sequence, validPlane } from '../src/airframe.ts'
 import { method } from '../src/fabrication.ts'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 mkdirSync('test-results', { recursive: true })
 const browser = await chromium.launch({
   channel: process.env.CHANNEL || 'chrome',
@@ -24,7 +24,7 @@ const click = (name) => b(name).click()
 const shot = async (name) => {
   await p.mouse.move(3, 3)
   await p.waitForTimeout(300)
-  await p.screenshot({ path: 'test-results/' + name + '.png' })
+  await p.screenshot({ path: 'test-results/' + (full ? 'built-' : '') + name + '.png' })
 }
 const port = (id) => l('[data-port="' + id + '"]').click()
 const data = () => p.evaluate(() => JSON.parse(localStorage.getItem('omninxt-class-1')))
@@ -130,6 +130,7 @@ try {
   await port('EM1A')
   await expect(l('.rigLCD output')).toContainText(')))')
   await click('记录测量')
+  if (full) writeFileSync('test-results/handmade.json', JSON.stringify(await data()))
   await p.reload()
   await lab()
   if (!full) {
