@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { type Lead, type Point, pins, allWires, same, type Range } from './circuit'
 import { RigView, oriented, installedSkins, type Aim, type Mode } from './RigView'
-import { inspect, type Issue } from './clearance'
+import { inspect, support, type Issue } from './clearance'
 import {
   holes,
   seats,
@@ -499,6 +499,10 @@ export function RigLab({ rig, save, log, open, close, previous, plane, jump, to 
   }
   const info = shaft(bolt),
     currentVia = c?.via[handle],
+    anchor =
+      plane && currentVia && mode === 'route'
+        ? support(installedSkins(plane), new V(...currentVia), stock[c.stock].diameter / 2)
+        : null,
     finished = rig.lines.filter(
       (l) => l.cut && !route(l, positions).short && l.ends.every((e) => e.joint === '合格'),
     ).length
@@ -994,6 +998,12 @@ export function RigLab({ rig, save, log, open, close, previous, plane, jump, to 
                       {plane && (
                         <>
                           <h3>固定点 {handle + 1} · 扎带</h3>
+                          <button
+                            className="wide"
+                            onClick={() => view({ at: new V(...currentVia), span: 29 })}
+                          >
+                            放大固定点
+                          </button>
                           {c.ties?.some((t) => t.i === handle) ? (
                             <button
                               className="wide"
@@ -1013,14 +1023,38 @@ export function RigLab({ rig, save, log, open, close, previous, plane, jump, to 
                                 value={tension}
                                 onChange={(e) => setTension(+e.target.value)}
                               />
+                              {anchor && (
+                                <div className="rigCard">
+                                  最近支撑 · {anchor.name}
+                                  <br />
+                                  扎紧时走线点将移动 {fmt(anchor.delta)} mm，重新核对裁长。
+                                </div>
+                              )}
                               <button
                                 className="wide"
-                                onClick={() =>
+                                disabled={!anchor}
+                                onClick={() => {
+                                  if (!anchor) return
+                                  const via = c.via.slice()
+                                  via[handle] = anchor.via
+                                  const line = {
+                                    ...c,
+                                    via,
+                                    ties: [
+                                      ...(c.ties || []),
+                                      { i: handle, tension, support: anchor.id, foot: anchor.foot },
+                                    ],
+                                  }
+                                  const g = route(line, positions)
                                   update(
-                                    { ...c, ties: [...(c.ties || []), { i: handle, tension }] },
-                                    '固定点 ' + (handle + 1) + ' · 扎带 ' + tension,
+                                    line,
+                                    '固定到' +
+                                      anchor.name +
+                                      ' · 扎带 ' +
+                                      tension +
+                                      (g.short ? ' · 线短，已断路' : ' · 路径 ' + fmt(g.need) + ' mm'),
                                   )
-                                }
+                                }}
                               >
                                 收紧扎带 · {tension}
                               </button>
@@ -1031,7 +1065,7 @@ export function RigLab({ rig, save, log, open, close, previous, plane, jump, to 
                       )}
                       {['X 左右', 'Y 高度', 'Z 前后'].map((s, i) => (
                         <div key={s}>
-                          {numberBox(s, currentVia[i], -150, 150, (n) => {
+                          {numberBox(s, +currentVia[i].toFixed(2), -150, 150, (n) => {
                             const v: Point = [...currentVia]
                             v[i] = n
                             point(handle, v)
@@ -1401,7 +1435,7 @@ export function RigLab({ rig, save, log, open, close, previous, plane, jump, to 
           ))}
         </div>
         <RigView
-          host={plane}
+          host={plane ? { parts: plane.parts, yaw: plane.yaw } : undefined}
           {...{
             rig,
             mode,

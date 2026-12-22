@@ -2,6 +2,7 @@ import { course, debugStart } from './course.ts'
 import { allWires, network, pins, same } from './circuit.ts'
 import {
   electrical,
+  validRig,
   blankRig,
   holes,
   seats,
@@ -81,6 +82,7 @@ export const missing = (p: Plane, id: string) => needs(id).filter((k) => !placed
 export function blockers(p: Plane, id: string) {
   const items = sequence.filter((k) => placed(p, k) && needs(k).includes(id)).map(partName)
   if (p.rig.lines.some((l) => [l.a, l.b].some((k) => pins[k].part === id))) items.push('相连导线')
+  if (p.rig.lines.some((c) => c.ties?.some((t) => t.support === id))) items.push('附着扎带')
   return items
 }
 export const activePin = (parts: string[], id: string) => parts.includes(pins[id].part)
@@ -100,13 +102,13 @@ export function validPlane(p: Plane) {
     validRigForPlane(p)
   )
 }
-import { validRig } from './fabrication.ts'
 function validRigForPlane(p: Plane) {
   return (
     validRig(p.rig) &&
     p.rig.screws.every(
       (s) => !missing(p, s.hole).length && s.torque !== undefined && (s.torque <= 120 || s.damaged),
     ) &&
+    p.rig.lines.every((c) => !c.ties?.some((t) => t.support && !p.parts.includes(t.support))) &&
     p.rig.lines.every((c) => activePin(p.parts, c.a) && activePin(p.parts, c.b))
   )
 }

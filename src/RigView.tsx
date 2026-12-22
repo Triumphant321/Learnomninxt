@@ -45,9 +45,12 @@ export type Host = {
   yaw: number
   target?: string
   mount?: () => void
+  drive?: (v: number) => void
+  turning?: boolean
   spin?: number
   ccw?: boolean
   shake?: number
+  tilt?: number
   solid?: boolean
 }
 export function installedSkins(host?: Host) {
@@ -190,6 +193,11 @@ function paint(group: T.Group, p: Props) {
         color,
         i,
       )
+      if (tie.foot) {
+        const foot = new V(...tie.foot)
+        rod(group, foot, at, 1.05, color, i)
+        rod(group, foot, foot.clone().lerp(at, 0.26), 1.9, '#162b3d', i)
+      }
       bead(group, at.clone().add(new V(0, r + 0.5, 0)), 0.87, color, i)
     }
     if ((c.wear ?? 0) >= 35)
@@ -251,6 +259,13 @@ function paint(group: T.Group, p: Props) {
     if (s.washer)
       rod(group, base, base.clone().addScaledVector(h.dir, s.washer), s.diameter * 1.12, '#c3cdd9')
     if (preview) {
+      if (p.host?.turning) {
+        const point = (d: number) => head.clone().addScaledVector(h.dir, -d)
+        rod(group, point(0), point(9), 0.75, '#9cabba', undefined, 0.7)
+        rod(group, point(9), point(13), 1.4, '#264054')
+        rod(group, point(13), point(23), 2.7, '#ea6b26')
+        for (const d of [13, 15, 17, 19, 21]) rod(group, point(d), point(d + 0.7), 2.78, '#243545')
+      }
       const ghost = new T.Mesh(
         new T.CylinderGeometry(0.48, 0.48, tip.distanceTo(head), 8),
         new T.MeshBasicMaterial({
@@ -313,6 +328,9 @@ export function RigView(p: Props) {
     y: number
     point: T.Vector3
   } | null>(null)
+  const [solo, isolate] = useState(false)
+  const [turning, drive] = useState(false)
+  const driver = useRef({ start: 0, hole: '' })
   const [temp, preview] = useState<T.Vector3 | null>(null)
   const c = p.rig.lines[p.index]
   const planned = c && route(c, positions)
@@ -353,15 +371,17 @@ export function RigView(p: Props) {
     floor.receiveShadow = true
     const loom = new T.Group(),
       rubber = new T.Group()
-    scene.add(loom, rubber, key, rim, new T.HemisphereLight(0xf4f9ff, 0xadbaca, 1), floor)
+    const bench = new T.Group()
+    bench.add(loom)
+    scene.add(bench, rubber, key, rim, new T.HemisphereLight(0xf4f9ff, 0xadbaca, 1), floor)
     const shown: Record<string, T.Group> = {}
     const cover = new T.Group()
-    scene.add(cover)
+    bench.add(cover)
     for (const id of body) {
       const m = copyModel(id)
       shown[id] = m
       if (['battery', 'strap0', 'strap1', 'deck', 'cool'].includes(id)) cover.add(m)
-      else scene.add(m)
+      else bench.add(m)
     }
     let ghostId = ''
     const ghostMat = new T.MeshStandardMaterial({
@@ -379,7 +399,7 @@ export function RigView(p: Props) {
       new T.MeshStandardMaterial({ color: '#fc7830' }),
     )
     adapter.position.set(56, 28, -76)
-    scene.add(adapter)
+    bench.add(adapter)
     const camera = new T.OrthographicCamera(-130, 130, 130, -130, 0.1, 1900)
     const orbit = new OrbitControls(camera, canvas)
     orbit.minZoom = 0.48
@@ -464,9 +484,16 @@ export function RigView(p: Props) {
           line = lines[state.index]
         const via = line.via.slice()
         via.splice(d.i, d.insert ? 0 : 1, asPoint(d.point))
-        lines[state.index] = { ...line, via }
+        const ties = line.ties?.map((t) => (d.insert && t.i >= d.i ? { ...t, i: t.i + 1 } : t))
+        lines[state.index] = { ...line, via, ties }
         paint(loom, { ...state, rig: { ...state.rig, lines } })
-      } else paint(loom, state)
+      } else
+        paint(
+          loom,
+          state.host?.drive && driver.current.start
+            ? { ...state, host: { ...state.host, turning: true } }
+            : state,
+        )
       releaseMeshes(rubber)
       mark()
     }
@@ -527,7 +554,9 @@ export function RigView(p: Props) {
       const q = ndc(e.clientX, e.clientY),
         ray = new T.Raycaster()
       ray.setFromCamera(new T.Vector2(q.x, q.y), camera)
-      const hit = ray.intersectObjects(loom.children).find((i) => i.object.userData.line !== undefined)
+      const hit = ray
+        .intersectObjects(loom.children)
+        .find((i) => i.object.visible && i.object.userData.line !== undefined)
       if (hit && !latest.current.host?.solid && !['ends', 'bolt', 'meter'].includes(latest.current.mode))
         latest.current.pickLine(hit.object.userData.line)
     }
@@ -547,12 +576,24 @@ export function RigView(p: Props) {
       const state = latest.current,
         near = camera.zoom > 3,
         line = state.rig.lines[state.index]
+      const only = line && state.mode === 'route' && el.classList.contains('solo')
+      for (const child of loom.children) child.visible = !only || child.userData.line === state.index
+      bench.rotation.z =
+        ((host?.tilt || 0) * Math.PI) / 180 + (host?.shake || 0) * 0.0014 * Math.sin(time * 0.064)
+      floor.visible = !host?.tilt
       const isEnd = near && state.mode === 'ends' && !!line
       const isBolt = near && state.mode === 'bolt'
       // Only isolate the working part at close range. Keep original geometry for collision tests.
       for (const [id, obj] of Object.entries(shown)) {
         if (host && !host.parts.includes(id)) {
           obj.visible = false
+          continue
+        }
+        if (only) {
+          obj.visible =
+            id === pins[line.a].part ||
+            id === pins[line.b].part ||
+            !!line.ties?.some((t) => t.support === id)
           continue
         }
         obj.visible = isEnd
@@ -566,7 +607,9 @@ export function RigView(p: Props) {
             : true
       }
       cover.visible = el.classList.contains('withCover') || (isBolt && state.bolt.hole.startsWith('lock'))
+      if (only && line.ties?.some((t) => t.support === 'deck')) cover.visible = true
       adapter.visible =
+        !only &&
         (!host || (host.parts.includes('battery') && !host.solid)) &&
         !cover.visible &&
         (!isEnd || pins[sidePin(line, state.end)].part === 'battery')
@@ -619,11 +662,14 @@ export function RigView(p: Props) {
     api.current.refresh?.()
   }, [
     p.rig,
+    turning,
     p.host?.target,
     p.host?.yaw,
     p.host?.parts,
     p.host?.shake,
     p.host?.spin,
+    p.host?.tilt,
+    solo,
     p.mode,
     p.index,
     p.end,
@@ -643,6 +689,10 @@ export function RigView(p: Props) {
   function setBend(e: PE, i: number, v: T.Vector3, insert: boolean) {
     e.preventDefault()
     e.stopPropagation()
+    if (!insert && c.ties?.some((t) => t.i === i)) {
+      p.movePoint(i, asPoint(v), false)
+      return
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
     bend.current = { i, v, insert, x: e.clientX, y: e.clientY, point: v }
   }
@@ -682,7 +732,7 @@ export function RigView(p: Props) {
   }
   return (
     <div
-      className={'rigStage ' + (lid ? 'withCover' : '')}
+      className={'rigStage ' + (lid ? 'withCover' : '') + (solo ? ' solo' : '')}
       ref={root}
       onPointerMove={(e) => {
         if (p.from) api.current.update?.(e.clientX, e.clientY)
@@ -714,6 +764,11 @@ export function RigView(p: Props) {
         </button>
         <button onClick={() => hide(!clean)}>{clean ? '显示标记' : '隐藏标记'}</button>
       </div>
+      {p.host && c && mode === 'route' && (
+        <button className="airSolo" onClick={() => isolate(!solo)}>
+          {solo ? '恢复整机' : '单看此线'}
+        </button>
+      )}
       {target && landing && (
         <>
           <button
@@ -744,6 +799,34 @@ export function RigView(p: Props) {
             ⠿ 拖至绿色定位点
           </button>
         </>
+      )}
+      {mode === 'bolt' && p.host?.drive && (
+        <button
+          className={'driveTool ' + (turning ? 'holding' : '')}
+          aria-label="手动拧紧"
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            driver.current = { start: performance.now(), hole: p.bolt.hole }
+            drive(true)
+          }}
+          onPointerCancel={() => {
+            driver.current.start = 0
+            drive(false)
+          }}
+          onPointerUp={() => {
+            const { start, hole } = driver.current
+            driver.current.start = 0
+            drive(false)
+            if (start && hole === p.bolt.hole)
+              p.host?.drive?.(Math.min(150, Math.round((performance.now() - start) / 16)))
+          }}
+        >
+          {turning ? '进入绿色区时松开' : '按住施拧 · 松开锁定'}
+          <div className="torqueBar">
+            <i />
+          </div>
+        </button>
       )}
       {(p.host?.spin ?? -1) >= 0 && (
         <span className="rotorTag" data-xyz={models['motor' + p.host!.spin].at.toArray().join(',')}>

@@ -48,7 +48,7 @@ export type Cable = {
   a: string
   b: string
   via: Point[]
-  ties?: { i: number; tension: number }[]
+  ties?: { i: number; tension: number; support?: string; foot?: Point }[]
   wear?: number
   stock: number
   color: string
@@ -365,6 +365,12 @@ export function validRig(r: Rig) {
                 Number.isInteger(t.i) &&
                 num(t.i, 0, c.via.length - 1) &&
                 num(t.tension, 0, 100) &&
+                ((t.support === undefined && t.foot === undefined) ||
+                  (typeof t.support === 'string' &&
+                    /^(base|guard|deck|post[0-4]|bracket)$/.test(t.support) &&
+                    Array.isArray(t.foot) &&
+                    t.foot.length === 3 &&
+                    t.foot.every((x) => num(x, -160, 160)))) &&
                 c.ties!.findIndex((x) => x.i === t.i) === j,
             ))) &&
         c.via.every((p) => Array.isArray(p) && p.length === 3 && p.every((x) => num(x, -160, 160))) &&

@@ -61,6 +61,38 @@ export function surfaces(parts: Record<string, Group>) {
   return result
 }
 export type Skins = ReturnType<typeof surfaces>
+// Snap the teaching tie mount to the closest installed structural triangle.
+export function support(skins: Skins, point: V, radius: number) {
+  let best = Infinity,
+    id = '',
+    name = ''
+  const seat = new V(),
+    normal = new V(),
+    q = new V()
+  function visit(tree: Tree, skin: Skin) {
+    if (tree.box.distanceToPoint(point) >= best) return
+    if (tree.left) visit(tree.left, skin)
+    if (tree.right) visit(tree.right, skin)
+    for (const f of tree.items || []) {
+      f.face.closestPointToPoint(point, q)
+      const distance = q.distanceTo(point)
+      if (distance < best) {
+        best = distance
+        seat.copy(q)
+        f.face.getNormal(normal)
+        id = skin.id
+        name = skin.name
+      }
+    }
+  }
+  for (const skin of skins)
+    if (/^(base|guard|deck|post[0-4]|bracket)$/.test(skin.id)) visit(skin.tree, skin)
+  if (!id) return null
+  if (best > 0.001) normal.copy(point).sub(seat).normalize()
+  if (normal.lengthSq() < 0.1) normal.set(0, 1, 0)
+  const center = seat.clone().addScaledVector(normal, radius + 1.1)
+  return { id, name, foot: seat.toArray(), via: center.toArray(), delta: point.distanceTo(center) }
+}
 export function nearest(a: V, b: V, c: V, d: V) {
   const dir = b.clone().sub(a),
     length = dir.length()

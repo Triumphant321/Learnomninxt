@@ -187,10 +187,11 @@ export function Assembly({
     if (advance) change(firstMissing(next))
     say(msg)
   }
-  function mount() {
+  function mount(applied = torque) {
     if (absent.length || (already && !hole)) return
     if (bolt) {
-      const installed = tighten(bolt, torque)
+      adjust(applied)
+      const installed = tighten(bolt, applied)
       apply(
         { ...plane, rig: { ...rig, screws: [...rig.screws.filter((s) => s.hole !== id), installed] } },
         partName(id) +
@@ -199,7 +200,7 @@ export function Assembly({
           '×' +
           bolt.length +
           ' · 扭矩 ' +
-          torque +
+          applied +
           ' · ' +
           torqueState(installed),
         !already,
@@ -222,7 +223,7 @@ export function Assembly({
           </small>
         </div>
         <div className="rigTabs">
-          {['所有位置', '待安装', '已装入'].map((s, i) => (
+          {['全部', '待安装', '已装入'].map((s, i) => (
             <button key={s} className={tab === i ? 'chosen' : ''} onClick={() => panel(i)}>
               {s}
             </button>
@@ -267,7 +268,14 @@ export function Assembly({
           <AirStatus plane={plane} />
         </div>
         <AirView
-          host={{ parts, yaw: id === 'fc' && !already ? yaw : plane.yaw, solid: true, target, mount }}
+          host={{
+            parts,
+            yaw: id === 'fc' && !already ? yaw : plane.yaw,
+            solid: true,
+            target,
+            mount: () => mount(),
+            drive: bolt ? mount : undefined,
+          }}
           aim={aim}
           rig={rig}
           bolt={bolt}
@@ -324,10 +332,10 @@ export function Assembly({
                   <br />
                   有效区间 {hole.min}–{hole.max} mm　·　余隙 {shaft(bolt).gap.toFixed(1)} mm
                 </div>
-                <div className="rigRow">
+                <div className="rigRow lengths">
                   {[4, 5, 6, 8, 10].map((n) => (
                     <button key={n} className={n === length ? 'chosen' : ''} onClick={() => size(n)}>
-                      {n} mm
+                      {n} mm
                     </button>
                   ))}
                 </div>
@@ -356,7 +364,7 @@ export function Assembly({
                     {q.what}
                   </div>
                 ))}
-                <button data-seat className="primary" onClick={mount}>
+                <button data-seat className="primary" onClick={() => mount()}>
                   <Drill />
                   {already ? '重新施拧' : '装入并施拧'} · {torqueState(bolt)}
                 </button>
@@ -389,7 +397,7 @@ export function Assembly({
                   </>
                 )}
                 {target && (
-                  <button className="primary" data-seat onClick={mount}>
+                  <button className="primary" data-seat onClick={() => mount()}>
                     安装当前件 <ArrowRight />
                   </button>
                 )}
@@ -451,7 +459,7 @@ export function Assembly({
               )}
               <button className="wide" onClick={reset}>
                 <RotateCcw />
-                重新从空底板开始
+                重置当前飞机
               </button>
             </details>
           </div>

@@ -333,6 +333,7 @@ export function Bench({ plane, save, to, open, close }: Station) {
             parts,
             yaw: plane.yaw,
             solid: true,
+            tilt: tab === 1 && !busy ? angle : 0,
             spin,
             ccw,
             shake: busy ? Math.min(3, 0.6 + amp / 22) : 0,
