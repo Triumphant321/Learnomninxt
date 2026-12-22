@@ -381,7 +381,7 @@ export function Fly({
             )}
             {!allowed ? (
               <>
-                <p className="warning">{faults.length} 项解锁条件未满足</p>
+                <p className="qWarning">{faults.length} 项解锁条件未满足</p>
                 {faults.slice(0, 4).map((q) => (
                   <p key={q.label}>{q.label}</p>
                 ))}

@@ -315,7 +315,10 @@ export function Hangar(props: Props) {
       const s = q.data,
         dt = Math.min(0.06, (time - last) / 1000)
       last = time
-      craft.position.set(s.x, s.z + 0.032, -s.y)
+      // Keep the guard above the floor when a failed launch tips the airframe.
+      const up = Math.cos(s.pitch * rad) * Math.cos(s.roll * rad)
+      const contact = 0.032 * up + 0.158 * Math.sqrt(Math.max(0, 1 - up * up))
+      craft.position.set(s.x, Math.max(s.z + 0.032, contact), -s.y)
       craft.rotation.set(s.pitch * rad, -s.yaw * rad, -s.roll * rad, 'YXZ')
       const speed = [s.m1, s.m2, s.m3, s.m4]
       blades.forEach((rotor, i) => {

@@ -481,7 +481,7 @@ export function Battery({ g }: { g: GroundProps }) {
             ? (parseFloat(h.idle.bus) / c.active.BAT1_N_CELLS).toFixed(2) + ' V'
             : '请先设置串数'}
         </p>
-        {h.idle.net.trip && <p className="warning">{h.idle.net.trip}</p>}
+        {h.idle.net.trip && <p className="qWarning">{h.idle.net.trip}</p>}
       </Box5>
       <div>
         <ParamInput d={parameters.find((d) => d.key === 'BAT1_N_CELLS')!} c={c} set={g.set} />
@@ -1023,7 +1023,7 @@ export function Actuators({ g }: { g: GroundProps }) {
             }}
           />
         </div>
-        <p className="warning">
+        <p className="qWarning">
           <TriangleAlert /> 只在模拟无桨台架测试。滑块松开后自动回零。
         </p>
         <label>

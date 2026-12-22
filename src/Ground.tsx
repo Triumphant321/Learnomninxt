@@ -199,7 +199,7 @@ function Report({ g }: { g: GroundProps }) {
         </p>
       </Box5>
       <Box5 title="Arming Check Report · 解锁检查">
-        <h2 className={blocking.length ? 'warning' : 'ok'}>
+        <h2 className={blocking.length ? 'qWarning' : 'ok'}>
           {blocking.length ? '尚有 ' + blocking.length + ' 项阻止解锁' : '可以模拟解锁'}
         </h2>
         {!blocking.length && <Next go={go} page="飞行" label="进入试飞场" />}

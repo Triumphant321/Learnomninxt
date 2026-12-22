@@ -147,8 +147,21 @@
 .qtiles svg:last-child {
   color: var(--accent);
 }
-.gcs .warning {
+.gcs .qWarning {
   color: #ffc484;
+}
+.gcs p.qWarning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  background: #3f3428;
+  border: 1px solid #735437;
+  border-radius: 6px;
+}
+.gcs p.qWarning svg {
+  flex: none;
+  width: 18px;
 }
 .gcs input[type='range'] {
   padding: 0;

@@ -347,7 +347,7 @@ export function Review({ g }: { g: GroundProps }) {
                 {Object.entries(log.params).map(([k, v]) => (
                   <div className="qrow" key={k}>
                     <code>{k}</code> {v}{' '}
-                    {ref && ref.params[k] !== v && <b className="warning">对照 {ref.params[k]}</b>}
+                    {ref && ref.params[k] !== v && <b className="qWarning">对照 {ref.params[k]}</b>}
                   </div>
                 ))}
               </Box5>
