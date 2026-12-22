@@ -56,6 +56,8 @@ test('arbitrary polarity, floating nodes, loads, return paths and protection', (
   assert.equal(network([], true).measure('X-', 'X+', 'V⎓').value, 22.84)
   for (const [a, b] of [
     ['B+', 'B-'],
+    ['EM1A', 'EM1B'],
+    ['EM1A', 'M1B'],
     ['RV', 'FG'],
     ['F1', 'E0'],
     ['TV', 'UR'],

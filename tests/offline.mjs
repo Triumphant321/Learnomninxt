@@ -18,7 +18,11 @@ page.on('pageerror', (err) => {
   errors.push(err.message)
 })
 mkdirSync('test-results', { recursive: true })
-const shot = async (name) => page.screenshot({ path: 'test-results/' + name + '.png' })
+const shot = async (name) => {
+  await page.mouse.move(2, 2)
+  await page.waitForTimeout(255)
+  await page.screenshot({ path: 'test-results/' + name + '.png' })
+}
 const loc = (s) => page.locator(s)
 const click = (name, where = page) => where.getByRole('button', { name, exact: true }).click()
 const match = (regex, where = page) => where.getByRole('button', { name: regex }).click()

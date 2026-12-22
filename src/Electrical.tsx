@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef, type PointerEvent as PE } from 'r
 import {
   Cable,
   Scissors,
+  Replace,
   Undo2,
   Power,
   ClipboardCheck,
@@ -13,6 +14,7 @@ import {
   ArrowRight,
   Eraser,
   Volume2,
+  Unplug,
   X,
 } from 'lucide-react'
 import { CableScene, type Tool } from './CableScene'
@@ -82,6 +84,7 @@ type Props = {
   update?: (patch: Partial<WorkshopSave>) => void
   open?: boolean
   close?: () => void
+  mainWires?: Lead[]
 }
 function symptoms(g: Area, w: Lead[]) {
   if (groupOK(g, w)) return '本组线序、数量与示例一致。继续检查其他支路。'
@@ -104,6 +107,7 @@ export function Electrical({
   update,
   open,
   close,
+  mainWires,
 }: Props) {
   const g = shop ? byArea[shop.area] : currentArea(index!)
   const task = index === undefined ? undefined : course[index]
@@ -123,6 +127,7 @@ export function Electrical({
   const [message, tell] = useState(''),
     [history, remember] = useState<Lead[][]>([]),
     [hint, reveal] = useState(false)
+  const [moving, hold] = useState<Lead>()
   const [highlight, shine] = useState<Lead>(),
     [picker, menu] = useState(''),
     [quiz, show] = useState(false)
@@ -131,16 +136,28 @@ export function Electrical({
   const reading = useMemo(() => net.measure(black, red, mode), [net, black, red, mode])
   const current = wires.filter((e) => inGroup(g, e))
   const live = net.on || isolated
-  const pointName = (k: string) =>
-    k && ['stack', 'uart'].includes(g.id)
-      ? (g.left.includes(k) ? g.ends[0] : g.ends[1]) + ' ' + label(k)
-      : label(k)
+  const voltage = (a: string, b: string) => net.measure(a, b, 'V⎓').value ?? 0
+  const indicators = {
+    esc: voltage('B-', 'B+') > 17,
+    fc: net.fc,
+    bec: net.bec,
+    rx: voltage('RG', 'RV') > 4.5,
+    computer: voltage('JG', 'JP') > 10.8,
+  }
+  const pointName = (k: string) => {
+    const owner = areas.find((a) => a.left.includes(k) || a.right.includes(k))
+    if (!owner) return label(k)
+    const endpoint = owner.ends[owner.left.includes(k) ? 0 : 1]
+    return endpoint + ' ' + label(k)
+  }
   const name = mode + '　' + pointName(black) + ' → ' + pointName(red) + '　' + reading.display
   const audio = useRef<AudioContext | null>(null)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         pick('')
+        hold(undefined)
+        shine(undefined)
         menu('')
         show(false)
         warn('')
@@ -172,6 +189,7 @@ export function Electrical({
   }
   function clear() {
     pick('')
+    hold(undefined)
     menu('')
     show(false)
     shine(undefined)
@@ -180,7 +198,8 @@ export function Electrical({
   }
   function switchTool(t: Tool) {
     clear()
-    if (live && (t === 'wire' || t === 'cut')) return fail('带电锁定。先断供并确认无残压，再修改接线。')
+    if (live && (t === 'wire' || t === 'cut' || t === 'move'))
+      return fail('带电锁定。先断供并确认无残压，再修改接线。')
     if ((t === 'black' || t === 'red') && !jack) return fail('先将红表线插入 VΩ，黑表线固定在 COM。')
     select(t)
   }
@@ -209,14 +228,32 @@ export function Electrical({
       select('black')
     }
   }
+  function handleEnd(e: Lead, p: string) {
+    if (tool === 'cut') return remove(e)
+    clear()
+    hold(e)
+    pick(p)
+  }
   function choose(p: string) {
     if (tool === 'black' || tool === 'red') return probe(tool, p)
     if (live) return fail('先断开模拟供电。')
     if (!editable) return
-    if (tool === 'cut') {
+    if (tool === 'move' && moving) {
+      const keep = moving.a === from ? moving.b : moving.a
+      clear()
+      if (p === from) return
+      if (p === keep) return fail('需要不同的两个端子，已恢复原线。')
+      const replacement = moving.a === from ? { ...moving, a: p } : { ...moving, b: p }
+      if (wires.some((w) => w !== moving && same(w, replacement)))
+        return fail('这两端已有连接，已恢复原线。')
+      change(wires.map((w) => (w === moving ? replacement : w)))
+      tell('已改接 ' + desc(replacement) + '。原线的接触状态保留，请复测。')
+      return
+    }
+    if (tool === 'cut' || tool === 'move') {
       const matches = current.filter((e) => touches(e, p))
-      if (!matches.length) return fail('这里没有可拆的线。')
-      if (matches.length === 1) return remove(matches[0])
+      if (!matches.length) return fail('这里没有线头，请选已接线的端子。')
+      if (matches.length === 1) return handleEnd(matches[0], p)
       clear()
       menu(p)
       return
@@ -293,7 +330,11 @@ export function Electrical({
   }
   function load(n: number) {
     if (!shop || live) return
-    if (wires.length && !confirm('将替换工坊线束及本次测量记录，主线进度不受影响。继续吗？')) return
+    if (
+      (wires.length || shop.notes.length) &&
+      !confirm('将替换工坊线束及本次测量记录，主线进度不受影响。继续吗？')
+    )
+      return
     clear()
     remember([])
     range('V⎓')
@@ -305,7 +346,7 @@ export function Electrical({
       ...emptyShop,
       area: faultCases[n]?.area || g.id,
       job: Math.max(n, -1),
-      w: n === -2 ? [] : faultWires(n),
+      w: n === -3 ? [...(mainWires || [])] : n === -2 ? [] : faultWires(n),
     })
     close?.()
   }
@@ -324,13 +365,18 @@ export function Electrical({
         return m + ' 档　黑笔 ' + label(a) + ' → 红笔 ' + label(b) + '，记录读数并判断。'
       })()
     : '拖动端子连线，也可依次点两端。错线会保留，可拆线后复测。'
-  const toolText = from
-    ? '起点 ' + label(from) + ' · 拖至终点或点击另一端，Esc 取消'
-    : tool === 'cut'
-      ? '点三维导线或其端子拆线。多个线头共用一个端子时可选线。'
-      : tool === 'black' || tool === 'red'
-        ? '选择' + (tool === 'red' ? '红笔测点' : '黑笔参考点') + '。也可从仪表拖表笔到端子。'
-        : guideText
+  const toolText =
+    tool === 'move'
+      ? from
+        ? '正在移动 ' + label(from) + ' 端，请放到新端子。Esc 取消。'
+        : '拖动已接线的端子到新位置，另一端会留在原位。共用端子请先选一根线。'
+      : from
+        ? '起点 ' + label(from) + ' · 拖至终点或点击另一端，Esc 取消'
+        : tool === 'cut'
+          ? '点三维导线或其端子拆线。多个线头共用一个端子时可选线。'
+          : tool === 'black' || tool === 'red'
+            ? '选择' + (tool === 'red' ? '红笔测点' : '黑笔参考点') + '。也可从仪表拖表笔到端子。'
+            : guideText
   const body = (
     <div className="electric">
       <div className="elTools">
@@ -340,6 +386,12 @@ export function Electrical({
               <button className={tool === 'wire' ? 'active' : ''} onClick={() => switchTool('wire')}>
                 <Cable />
                 接线
+              </button>
+            )}
+            {!repair && (
+              <button className={tool === 'move' ? 'active' : ''} onClick={() => switchTool('move')}>
+                <Replace />
+                改接
               </button>
             )}
             <button className={tool === 'cut' ? 'active' : ''} onClick={() => switchTool('cut')}>
@@ -396,11 +448,13 @@ export function Electrical({
         choose={choose}
         cut={remove}
         highlight={highlight}
+        moving={moving}
+        indicators={indicators}
       />
       {picker && (
         <div className="miniPop">
           <div className="row">
-            选择要拆下的线
+            {tool === 'move' ? '选择要移动的线头' : '选择要拆下的线'}
             <button onClick={clear}>
               <X />
             </button>
@@ -408,8 +462,8 @@ export function Electrical({
           {current
             .filter((e) => touches(e, picker))
             .map((e, i) => (
-              <button key={i} onPointerEnter={() => shine(e)} onClick={() => remove(e)}>
-                <Scissors />
+              <button key={i} onPointerEnter={() => shine(e)} onClick={() => handleEnd(e, picker)}>
+                {tool === 'move' ? <Replace /> : <Scissors />}
                 {desc(e)}
               </button>
             ))}
@@ -556,6 +610,14 @@ export function Electrical({
           ))}
         </div>
         <div className="shopReset">
+          <button
+            className="copyMain"
+            disabled={live || !mainWires?.length}
+            onClick={() => load(-3)}
+            title="把主线中的接线复制一份到工坊，保留主线原状"
+          >
+            复制主线接线到工坊
+          </button>
           <button disabled={live} onClick={() => load(-1)}>
             载入标准线束
           </button>
@@ -584,7 +646,7 @@ export function Electrical({
             value={shop.job}
             onChange={(e) => load(+e.target.value)}
           >
-            <option value="-1">自由练习（退出任务载入标准线束）</option>
+            <option value="-1">{job ? '返回自由练习 · 载入标准线束' : '选择排故任务…'}</option>
             {faultCases.map((f, i) => (
               <option value={i} key={f.title}>
                 排故 0{i + 1}　{f.title}
@@ -618,7 +680,7 @@ export function Electrical({
           ) : (
             <>
               <p>
-                选择分区，从一个端子拉到另一个。切区时可保留表笔，跨板比较电位。也可载入标准线束，再尝试制造故障。
+                从一个端子拖到另一端，放大针脚可直接点焊盘。切换分区会保留表笔。点连接列表中的插头可模拟接触不良。
               </p>
               <button className="textLink" onClick={() => reveal(!hint)}>
                 <Lightbulb size={14} />
@@ -634,8 +696,8 @@ export function Electrical({
             </>
           )}
           <div className="shopStatus">
-            {['主电', '飞控', '稳压'].map((t, i) => (
-              <span key={t} className={[net.on, net.fc, net.bec][i] ? 'lit' : ''}>
+            {['主电', '飞控', '稳压', '接收机', '载板'].map((t, i) => (
+              <span key={t} className={Object.values(indicators)[i] ? 'lit' : ''}>
                 <i />
                 {t}
               </span>
@@ -654,6 +716,22 @@ export function Electrical({
             >
               <i style={{ background: leadColor(e) }} />
               {desc(e)}
+              {!job && (
+                <button
+                  aria-label={(e.ohm ? '恢复接触 ' : '模拟接触不良 ') + desc(e)}
+                  title={e.ohm ? '恢复接触' : '模拟接触不良'}
+                  disabled={live}
+                  className={e.ohm ? 'badContact' : ''}
+                  onClick={() => {
+                    change(
+                      wires.map((w) => (w === e ? (e.ohm ? { a: e.a, b: e.b } : { ...e, ohm: 8 }) : w)),
+                    )
+                    tell(e.ohm ? '已恢复接触，请复测。' : '已模拟接触不良。先测线阻，再观察带载压降。')
+                  }}
+                >
+                  <Unplug size={15} />
+                </button>
+              )}
               <button
                 title={'拆下 ' + desc(e)}
                 aria-label={'拆下 ' + desc(e)}

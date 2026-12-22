@@ -530,6 +530,7 @@ function App() {
           log={log}
           shop={shop}
           update={editShop}
+          mainWires={save.wires}
           open={sidebar}
           close={() => setSidebar(false)}
         />
@@ -599,7 +600,7 @@ function App() {
                     <Info />
                     三维接线
                   </strong>
-                  从模型上的圆点拖到另一端，也可以点两侧端子。线接错会保留，断供后用通断档追线，选「拆线」改接。标注按功能分组，实际针序查厂图。
+                  从模型上的圆点拖到另一端，也可以点两侧端子。线接错会保留，断供后用通断档追线，选「改接」移动线头或「拆线」移除整根。标注按功能分组，实际针序查厂图。
                 </div>
               )}
               <div className="citation">

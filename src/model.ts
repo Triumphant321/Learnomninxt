@@ -367,6 +367,15 @@ export function aircraft() {
         box(black, i * 6, 1.8, z, 4, 1.7, 3, 0.25)
         box(black, i * 5, -1.8, z, 4, 1.7, 3, 0.25)
       }
+  for (const side of both) {
+    for (let j = 0; j < 6; j++) {
+      const z = side * (3.25 + j * 2.45)
+      box(black, side * 12.9, 1.25, z, 3.45, 0.88, 1.84, 0.12)
+      box(silver, side * 14.5, 1.36, z, 1.12, 0.47, 1.37)
+    }
+  }
+  box(deep, 0, 1.43, 0, 8.4, 1.1, 8.4, 0.3, 0.785)
+  paint('AM32', 0, 2.04, 0, 6.9, 2.2)
   socket(0, 17, 8)
   for (let i of both) box(gold, i * 6, 1, -17, 6, 0.6, 4)
   start('cap', 'cap', [0, 9, -39], [56, 13, -36])
@@ -456,7 +465,11 @@ export function aircraft() {
   pcb(56, 59, green)
   box(black, 15, 2, -27, 10, 2.4, 4, 0.3)
   for (const x of [12, 15, 18]) box(gold, x, 3, -27, 1.2, 1.4, 2)
-  for (const z of [1, 4]) box(gold, -26, 2, z, 3, 3, 2)
+  box(deep, -26, 2, -1.5, 4, 2.8, 6.2, 0.25)
+  for (const z of [-3, 0]) box(gold, -26, 3, z, 2.4, 1.7, 1.7)
+  for (let j = 0; j < 4; j++)
+    for (const side of both) box(gold, side * 14, 6.08, -11 + j * 2.2, 1, 0.35, 0.56)
+  for (const i of both) for (const j of both) box(black, i * 17, 6.53, j * 15, 8, 1.2, 6, 0.25)
   box(black, 0, 3, 0, 47, 4, 47, 1)
   box(green, 0, 5.5, 0, 48, 1, 45)
   for (let i of both) {

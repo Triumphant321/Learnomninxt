@@ -1,13 +1,13 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
-import { RotateCcw, Plus, Minus, Focus, Boxes, Move3D } from 'lucide-react'
-import { pins, bothEnds, touches, inGroup, type Lead, type Area } from './circuit'
+import { RotateCcw, Plus, Minus, Focus, Boxes, Move3D, ScanSearch } from 'lucide-react'
+import { leadColor, pins, bothEnds, touches, inGroup, type Lead, type Area } from './circuit'
 import { copyModel, studio } from './Scene'
 import { pinPoint, harness, baked, releaseMeshes, strand } from './cables'
 import { built } from './course'
 
-export type Tool = 'wire' | 'cut' | 'black' | 'red'
+export type Tool = 'wire' | 'cut' | 'move' | 'black' | 'red'
 type Props = {
   area: Area
   index?: number
@@ -19,6 +19,8 @@ type Props = {
   choose: (p: string) => void
   cut: (e: Lead) => void
   highlight?: Lead
+  moving?: Lead
+  indicators: { esc: boolean; fc: boolean; bec: boolean; rx: boolean; computer: boolean }
 }
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const half = Math.PI / 2
@@ -72,7 +74,7 @@ function arrange(g: Area, parts: Record<string, T.Group>) {
   }
 }
 function probe(group: T.Group, start: T.Vector3, isRed: boolean) {
-  const dir = vec(isRed ? 0.34 : -0.34, 0.88, 0.55).normalize()
+  const dir = vec(isRed ? 0.84 : -0.84, 0.79, 0.82).normalize()
   const along = (d: number) => start.clone().addScaledVector(dir, d)
   const handle = isRed ? '#db382b' : '#202632'
   const tip = (r: number, r2: number, h: number, d: number, col: string) => {
@@ -84,11 +86,13 @@ function probe(group: T.Group, start: T.Vector3, isRed: boolean) {
     mesh.quaternion.setFromUnitVectors(vec(0, 1, 0), dir)
     group.add(mesh)
   }
-  tip(0.5, 0.09, 6, 3, '#c4c9d0')
+  tip(0.5, 0.13, 6, 3, '#8f959d')
   tip(1.6, 0.72, 6, 9, handle)
   tip(2.2, 2.2, 1.2, 12, handle)
   tip(1.55, 1.55, 13, 19, handle)
-  group.add(strand(along(25), along(39).add(vec(isRed ? 21 : -21, -3, 40)), handle, 0.69))
+  for (let j = 0; j < 4; j++) tip(1.68, 1.68, 0.56, 14 + 1.25 * j, handle)
+  tip(1.05, 1.4, 3, 26, handle)
+  group.add(strand(along(27), along(40).add(vec(isRed ? 17 : -17, 0, 160)), handle, 0.69))
 }
 
 export function CableScene(props: Props) {
@@ -98,6 +102,7 @@ export function CableScene(props: Props) {
   const api = useRef<{
     draw?: () => void
     zoom?: (n: number) => void
+    focus?: () => void
     move?: (x: number, y: number) => void
   }>({})
   const root = useRef<HTMLDivElement>(null),
@@ -110,7 +115,7 @@ export function CableScene(props: Props) {
   const start = (e: PE, id: string) => {
     if (e.button !== 0) return
     e.preventDefault()
-    if (tool !== 'wire' || from) {
+    if ((tool !== 'wire' && tool !== 'move') || from) {
       choose(id)
       return
     }
@@ -137,12 +142,30 @@ export function CableScene(props: Props) {
     const scene = new T.Scene(),
       camera = new T.OrthographicCamera(-60, 60, 60, -60, 0.1, 1500)
     scene.environment = environment
-    scene.environmentIntensity = 0.65
-    const sun = new T.DirectionalLight(0xfff4e6, 2.8),
-      rim = new T.DirectionalLight(0xd4e5ff, 1.95)
+    scene.environmentIntensity = 0.49
+    const sun = new T.DirectionalLight(0xfff4e6, 2.25),
+      rim = new T.DirectionalLight(0xd4e5ff, 1.65)
     sun.position.set(125, 260, 132)
     rim.position.set(-160, 130, -140)
-    scene.add(sun, rim, new T.HemisphereLight(0xf5faff, 0xabbaca, 1.3))
+    scene.add(sun, rim, new T.HemisphereLight(0xf5faff, 0xabbaca, 0.86))
+    sun.castShadow = true
+    const reach = machine ? 151 : 98
+    Object.assign(sun.shadow.camera, {
+      left: -reach,
+      right: reach,
+      top: reach,
+      bottom: -reach,
+      near: 3,
+      far: 680,
+    })
+    sun.shadow.normalBias = 0.14
+    sun.shadow.mapSize.set(1024, 1024)
+    const mat = new T.ShadowMaterial({ opacity: 0.115 })
+    const floor = new T.Mesh(new T.PlaneGeometry(540, 500), mat)
+    floor.rotation.x = -half
+    floor.position.y = machine ? -28 : g.id === 'pack' ? -32 : g.id === 'usb' ? -15 : -7
+    floor.receiveShadow = true
+    scene.add(floor)
     const parts: Record<string, T.Group> = {}
     const pinParts = new Set(ids.map((id) => pins[id].part))
     const body = machine ? built(props.index ?? 51).filter((s) => !baked(s)) : []
@@ -154,7 +177,7 @@ export function CableScene(props: Props) {
       }
       scene.add(m)
     }
-    const width = machine ? 268 : arrange(g, parts)
+    const width = machine ? 246 : arrange(g, parts)
     const pos = (id: string) => pinPoint(id, parts)
     const loom = new T.Group(),
       tips = new T.Group(),
@@ -169,6 +192,35 @@ export function CableScene(props: Props) {
       pads.add(dot)
     }
     scene.add(loom, tips, pads, pending)
+    // Arrange leader labels in projected pin order once. Keep them steady while orbiting.
+    if (!machine)
+      for (const id of ids) {
+        const p = pos(id)
+        const button = el.querySelector<HTMLElement>('[data-labelpin="' + id + '"]')
+        if (button) button.style.order = String(Math.round(100 * (p.z + 0.17 * p.x)))
+      }
+    const leds: Record<string, T.Mesh<T.SphereGeometry, T.MeshBasicMaterial>> = {}
+    const ledPositions: Record<string, [number, number, number]> = {
+      esc: [-8, 1.95, 3],
+      fc: [9, 1.67, 0],
+      bec: [5, 1.9, -7],
+      rx: [-12, 1.74, 0],
+      computer: [19, 6.75, 5],
+    }
+    for (const [name, xyz] of Object.entries(ledPositions)) {
+      const board = parts[name]
+      if (!board) continue
+      const led = new T.Mesh(
+        new T.SphereGeometry(0.82, 10, 7),
+        new T.MeshBasicMaterial({ color: 0x47565e }),
+      )
+      led.position
+        .set(...xyz)
+        .applyQuaternion(board.quaternion)
+        .add(board.position)
+      leds[name] = led
+      pads.add(led)
+    }
     const orbit = new OrbitControls(camera, canvas)
     orbit.minZoom = 0.46
     orbit.maxZoom = 12
@@ -183,7 +235,7 @@ export function CableScene(props: Props) {
     }
     const reset = () => {
       orbit.target.copy(center)
-      camera.position.copy(center).add(machine ? vec(134, 371, 202) : vec(0, 410, 187))
+      camera.position.copy(center).add(machine ? vec(134, 371, 202) : vec(-38, 383, 225))
       camera.zoom = 1
       camera.lookAt(center)
       camera.updateProjectionMatrix()
@@ -211,7 +263,17 @@ export function CableScene(props: Props) {
     resize.observe(el)
     const refresh = () => {
       const p = latest.current
-      harness(loom, parts, machine ? p.wires : p.wires.filter((e) => inGroup(g, e)), machine, p.highlight)
+      for (const [key, led] of Object.entries(leds)) {
+        led.material.color.setHex(p.indicators[key as keyof Props['indicators']] ? 0x51ff87 : 0x48585d)
+      }
+      harness(
+        loom,
+        parts,
+        p.wires.filter((e) => e !== p.moving && (machine || inGroup(g, e))),
+        machine,
+        p.highlight,
+      )
+      if (p.moving && p.from && !cursor) cursor = pos(p.from).project(camera)
       releaseMeshes(tips)
       if (ids.includes(p.black)) probe(tips, pos(p.black), false)
       if (ids.includes(p.red)) probe(tips, pos(p.red), true)
@@ -228,6 +290,28 @@ export function CableScene(props: Props) {
     api.current = {
       draw: refresh,
       move,
+      focus: () => {
+        const points = ids.map(pos)
+        const target = new T.Box3().setFromPoints(points).getCenter(vec())
+        orbit.target.copy(target)
+        camera.position.copy(target).add(machine ? vec(170, 311, 227) : vec(0, 427, 100))
+        camera.lookAt(target)
+        camera.zoom = 1
+        camera.updateProjectionMatrix()
+        camera.updateMatrixWorld()
+        const projected = points.map((p) => p.project(camera))
+        const largest = Math.max(
+          0.085,
+          ...projected.flatMap((p) => [
+            (Math.abs(p.x) * w) / Math.max(0.48 * w, w - 246),
+            Math.abs(p.y) * 1.36,
+          ]),
+        )
+        camera.zoom = T.MathUtils.clamp(0.83 / largest, 1.1, 10)
+        camera.updateProjectionMatrix()
+        orbit.update()
+        mark()
+      },
       zoom: (n) => {
         if (!n) return reset()
         camera.zoom = T.MathUtils.clamp(camera.zoom * n, 0.46, 12)
@@ -266,10 +350,12 @@ export function CableScene(props: Props) {
       dirty = false
       const p = latest.current
       if (cursor && p.from && ids.includes(p.from)) {
-        const a = pos(p.from)
+        const anchor = p.moving ? (p.moving.a === p.from ? p.moving.b : p.moving.a) : p.from
+        const a = pos(anchor)
         const b = cursor.clone().setZ(a.clone().project(camera).z).unproject(camera)
         releaseMeshes(pending)
-        if (a.distanceTo(b) > 0.3) pending.add(strand(a, b, pins[p.from].color, 0.53))
+        if (a.distanceTo(b) > 0.3)
+          pending.add(strand(a, b, p.moving ? leadColor(p.moving) : pins[p.from].color, 0.53))
       } else cursor = undefined
       r.render(scene, camera)
       const rect = el.getBoundingClientRect()
@@ -285,6 +371,16 @@ export function CableScene(props: Props) {
         const left = g.left.includes(id)
         const x0 = (left ? label.right : label.left) - rect.left,
           y0 = label.top - rect.top + label.height / 2
+        const nearest = Math.min(
+          ...ids
+            .filter((k) => k !== id)
+            .map((k) => {
+              const t = pos(k).project(camera)
+              return Math.hypot((pt.x - t.x) * w * 0.5, (pt.y - t.y) * h * 0.5)
+            }),
+        )
+        const diameter = Math.min(18, Math.max(6, nearest * 0.91))
+        button.style.width = button.style.height = diameter + 'px'
         button.style.left = x + 'px'
         button.style.top = y + 'px'
         line.setAttribute('d', 'M' + x0 + ',' + y0 + ' H' + (x0 + (left ? 9 : -9)) + ' L' + x + ',' + y)
@@ -297,13 +393,19 @@ export function CableScene(props: Props) {
       cancelAnimationFrame(frame)
       resize.disconnect()
       orbit.dispose()
+      sun.shadow.dispose()
+      floor.geometry.dispose()
+      mat.dispose()
       for (const m of [pads, tips, loom, pending]) releaseMeshes(m)
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointerup', up)
       canvas.remove()
     }
   }, [g.id, machine])
-  useEffect(() => api.current.draw?.(), [wires, black, red, props.highlight, from])
+  useEffect(
+    () => api.current.draw?.(),
+    [wires, black, red, props.highlight, props.moving, from, ...Object.values(props.indicators)],
+  )
   const selected = (id: string) =>
     !id
       ? ''
@@ -361,13 +463,27 @@ export function CableScene(props: Props) {
               {machine ? '局部特写' : '机身透视'}
             </button>
           )}
+          <button
+            className="focusPins"
+            title="放大针脚"
+            aria-label="放大针脚"
+            onClick={() => api.current.focus?.()}
+          >
+            <ScanSearch />
+            <span>针脚</span>
+          </button>
           <button title="缩小" onClick={() => api.current.zoom?.(0.8)}>
             <Minus />
           </button>
           <button title="放大" onClick={() => api.current.zoom?.(1.25)}>
             <Plus />
           </button>
-          <button title="复位视角" onClick={() => api.current.zoom?.(0)}>
+          <button
+            className="homePins"
+            title="复位视角"
+            aria-label="复位视角"
+            onClick={() => api.current.zoom?.(0)}
+          >
             <RotateCcw />
           </button>
         </div>

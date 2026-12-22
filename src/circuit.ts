@@ -93,7 +93,10 @@ area(
   'output',
   '载板电源',
   [pin('OG', 'OUT−', 'bec', [-3, 2, 11], black), pin('OP', 'OUT+', 'bec', [3, 2, 11], red)],
-  [pin('JG', 'GND', 'computer', [-26, 3.4, 1], black), pin('JP', 'VIN', 'computer', [-26, 3.4, 4], red)],
+  [
+    pin('JG', 'GND', 'computer', [-26, 3.95, -3], black),
+    pin('JP', 'VIN', 'computer', [-26, 3.95, 0], red),
+  ],
 )
 area(
   'uart',
@@ -387,6 +390,16 @@ export function network(wires: Lead[], power: boolean, isolated = false) {
     ['TT', 'TR', 'UG', 'UR', 'UT', 'TG'].some((id) => stop('TV', id))
   )
     trip = '供电接到了不兼容的端口，保护已断开。'
+  // A direct copper short between phases is distinct from a path through the winding.
+  const bare = copper.filter((e) => !e.b.startsWith('coil'))
+  if (
+    !trip &&
+    [1, 2, 3, 4].some((i) => {
+      const ends = ['A', 'B', 'C'].map((l) => 'EM' + i + l)
+      return ends.some((id, j) => ends.slice(j + 1).some((other) => neighbors(bare, id).has(other)))
+    })
+  )
+    trip = '同一电机的相输出被直接短接，保护已断开。'
   const on = power && !trip && !isolated
   const graph = copper.slice()
   if (on) graph.push(branch('X+', 'X-', 0.04, sampleVoltage))
