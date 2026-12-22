@@ -344,7 +344,13 @@ const near = (a: number, b: number) => Math.abs(a - b) < 0.0001
 export type Range = 'V⎓' | 'Ω' | '通断'
 export type Reading = { value: number | null; display: string; beep: boolean; explain: string }
 export const sampleVoltage = 22.84
-export function network(wires: Lead[], power: boolean, isolated = false, freeSource?: 'P' | 'X') {
+export function network(
+  wires: Lead[],
+  power: boolean,
+  isolated = false,
+  freeSource?: 'P' | 'X',
+  bench?: { parts: string[]; pulse: boolean },
+) {
   const plus = (freeSource ?? 'X') + '+',
     minus = (freeSource ?? 'X') + '-'
   const copper = [...traces, ...wires.map((e) => branch(e.a, e.b, e.ohm ?? 0.06))]
@@ -420,6 +426,12 @@ export function network(wires: Lead[], power: boolean, isolated = false, freeSou
   const on = power && !trip && !isolated
   const graph = copper.slice()
   if (on) graph.push(branch(plus, minus, 0.04, sampleVoltage))
+  // Switch in illustrative bench loads so a resistive joint causes a measurable sag.
+  if (on && bench) {
+    if (bench.parts.includes('esc')) graph.push(branch('B+', 'B-', bench.pulse ? 6 : 150))
+    if (bench.parts.includes('fc')) graph.push(branch('F1', 'F0', 130))
+    if (bench.parts.includes('bec')) graph.push(branch('IP', 'IG', 65))
+  }
   const input = solve(graph, minus)
   const valid = (a: string, b: string) => (input.get(a) ?? 0) - (input.get(b) ?? sampleVoltage) > 17
   const fc = on && valid('F1', 'F0'),

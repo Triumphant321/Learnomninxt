@@ -48,12 +48,22 @@ export type Cable = {
   a: string
   b: string
   via: Point[]
+  ties?: { i: number; tension: number }[]
+  wear?: number
   stock: number
   color: string
   cut: number
   ends: [End, End]
 }
-export type Screw = { hole: string; diameter: number; length: number; washer: number; offset: number }
+export type Screw = {
+  hole: string
+  diameter: number
+  length: number
+  washer: number
+  offset: number
+  torque?: number
+  damaged?: boolean
+}
 export type Rig = { lines: Cable[]; screws: Screw[]; notes: string[] }
 export const blankRig: Rig = { lines: [], screws: [], notes: [] }
 export const blankEnd = (): End => ({ strip: 0, joint: '待加工' })
@@ -98,42 +108,93 @@ export function finishEnd(
 export const pathLength = (pts: V[]) => pts.slice(1).reduce((l, p, i) => l + p.distanceTo(pts[i]), 0)
 export function route(c: Cable, pos: Space) {
   const anchors = [pos[c.a], ...c.via.map((v) => new V(...v)), pos[c.b]]
-  const need = pathLength(anchors)
-  // Distribute free length over the spans. An arch on each span fits its allocated arc length.
-  const ratio = c.cut && need > 0.001 ? c.cut / need : 1
-  const path = [anchors[0]],
-    handles: V[] = []
-  for (let i = 1; i < anchors.length; i++) {
-    const a = anchors[i - 1],
-      b = anchors[i],
-      d = b.distanceTo(a)
-    const cross = b.clone().sub(a).normalize()
-    const axis = Math.abs(cross.y) > 0.87 ? new V(1, 0, 0) : new V(0, 1, 0)
-    const up = axis.addScaledVector(cross, -axis.dot(cross)).normalize()
-    const arch = (height: number) =>
-      Array.from({ length: 9 }, (_, j) =>
-        a
+  // Hermite tangents keep a common direction either side of a guide. A smooth
+  // arch with zero endpoint slopes carries the spare length without kinking at ties.
+  const spans = anchors.slice(1).map((b, i) => {
+    const a = anchors[i],
+      axis = b.clone().sub(a).normalize()
+    const up = Math.abs(axis.y) > 0.87 ? new V(1, 0, 0) : new V(0, 1, 0)
+    return { a, b, axis, up: up.addScaledVector(axis, -axis.dot(up)).normalize(), d: a.distanceTo(b) }
+  })
+  function tangent(i: number) {
+    if (!i) return spans[0].axis.clone()
+    if (i === spans.length) return spans[i - 1].axis.clone()
+    const v = spans[i - 1].axis.clone().add(spans[i].axis)
+    return v.lengthSq() < 1e-6 ? v : v.normalize().multiplyScalar(0.75)
+  }
+  const draw = (rise: number) => {
+    const path = [anchors[0]],
+      handles: V[] = []
+    spans.forEach(({ a, b, d, up }, i) => {
+      const u = tangent(i),
+        v = tangent(i + 1)
+      const n = !c.via.length && !rise ? 1 : 12
+      for (let k = 1; k <= n; k++) {
+        const t = k / n,
+          f = t * (1 - t)
+        const pt = a
           .clone()
-          .lerp(b, j / 8)
-          .addScaledVector(up, 4 * (j / 8) * (1 - j / 8) * height),
-      )
-    if (ratio > 1 && d > 0.001) {
-      let lo = 0,
-        hi = d * ratio
-      for (let k = 0; k < 13; k++) {
-        const y = (lo + hi) / 2
-        if (pathLength(arch(y)) < d * ratio) lo = y
-        else hi = y
+          .lerp(b, t * t * (3 - 2 * t))
+          .addScaledVector(u, d * f * (1 - t))
+          .addScaledVector(v, -d * f * t)
+          .addScaledVector(up, 16 * f * f * rise * d)
+        if (k === n / 2) handles.push(pt)
+        path.push(pt)
       }
-      const pts = arch((lo + hi) / 2)
-      path.push(...pts.slice(1))
-      handles.push(pts[4])
-    } else {
-      path.push(b)
-      handles.push(a.clone().lerp(b, 0.5))
+      if (n === 1) handles.push(a.clone().lerp(b, 0.5))
+    })
+    return { path, handles }
+  }
+  let curve = draw(0)
+  const need = pathLength(curve.path)
+  if (c.cut > need + 0.001 && need > 0.001) {
+    let lo = 0,
+      hi = c.cut / need + 1
+    for (let j = 0; j < 19; j++) {
+      const mid = (lo + hi) / 2
+      curve = draw(mid)
+      if (pathLength(curve.path) < c.cut) lo = mid
+      else hi = mid
     }
   }
-  return { anchors, path, handles, need, short: c.cut > 0 && c.cut + 0.001 < need, slack: c.cut - need }
+  const { path, handles } = curve
+  let radius = Infinity,
+    at = anchors[0]
+  for (let i = 1; i < path.length - 1; i++) {
+    const u = path[i].clone().sub(path[i - 1]),
+      v = path[i + 1].clone().sub(path[i])
+    if (u.lengthSq() < 1e-8 || v.lengthSq() < 1e-8) continue
+    const angle = u.angleTo(v)
+    if (angle < 0.001) continue
+    const r = (u.length() + v.length()) / (4 * Math.tan(angle / 2))
+    if (r < radius) {
+      radius = r
+      at = path[i]
+    }
+  }
+  const limit = stock[c.stock].diameter * 3
+  const fixed = new Set((c.ties || []).filter((t) => t.tension >= 35).map((t) => t.i))
+  let span = 0,
+    free = 0
+  for (let i = 1; i < path.length; i++) {
+    span += path[i].distanceTo(path[i - 1])
+    if (i === path.length - 1 || (i % 12 === 0 && fixed.has(i / 12 - 1))) {
+      free = Math.max(free, span)
+      span = 0
+    }
+  }
+  return {
+    anchors,
+    path,
+    handles,
+    need,
+    radius,
+    limit,
+    at,
+    free,
+    short: c.cut > 0 && c.cut + 0.001 < need,
+    slack: c.cut - need,
+  }
 }
 export function electrical(lines: Cable[], pos: Space, tug = false) {
   const leads: Lead[] = []
@@ -145,8 +206,14 @@ export function electrical(lines: Cable[], pos: Space, tug = false) {
     }
     if (!c.cut || short || c.ends.some((e) => ['待加工', '松脱', '过热'].includes(e.joint))) continue
     const cold = c.ends.filter((e) => e.joint === '虚焊').length
-    if (tug && cold) continue
-    leads.push({ a: c.a, b: c.b, ohm: 0.012 + (stock[c.stock].rate * c.cut) / 1000 + 8 * cold })
+    const wear = c.wear ?? 0
+    if (wear >= 100 || (tug && (cold || wear >= 60))) continue
+    leads.push({
+      a: c.a,
+      b: c.b,
+      ohm:
+        0.012 + (stock[c.stock].rate * c.cut) / 1000 + 8 * cold + (wear >= 60 ? (wear - 59) * 0.15 : 0),
+    })
   }
   return leads
 }
@@ -268,6 +335,8 @@ export function validRig(r: Rig) {
         num(s.length, 2, 40) &&
         num(s.washer, 0, 3) &&
         num(s.offset, -5, 5) &&
+        (s.torque === undefined || num(s.torque, 0, 150)) &&
+        (s.damaged === undefined || typeof s.damaged === 'boolean') &&
         r.screws.findIndex((q) => q.hole === s.hole) === i,
     ) &&
     Array.isArray(r.lines) &&
@@ -286,6 +355,18 @@ export function validRig(r: Rig) {
         /^#[a-f0-9]{6}$/i.test(c.color) &&
         Array.isArray(c.via) &&
         c.via.length <= 18 &&
+        (c.wear === undefined || num(c.wear, 0, 100)) &&
+        (c.ties === undefined ||
+          (Array.isArray(c.ties) &&
+            c.ties.length <= c.via.length &&
+            c.ties.every(
+              (t, j) =>
+                t &&
+                Number.isInteger(t.i) &&
+                num(t.i, 0, c.via.length - 1) &&
+                num(t.tension, 0, 100) &&
+                c.ties!.findIndex((x) => x.i === t.i) === j,
+            ))) &&
         c.via.every((p) => Array.isArray(p) && p.length === 3 && p.every((x) => num(x, -160, 160))) &&
         Array.isArray(c.ends) &&
         c.ends.length === 2 &&
