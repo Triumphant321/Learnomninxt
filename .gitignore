@@ -1,4 +1,9 @@
 node_modules/
+.venv/
+.runtime/
+__pycache__/
+*.ulg
+*.pyc
 dist/
 test-results/
 playwright-report/
