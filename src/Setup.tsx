@@ -1016,9 +1016,10 @@ export function Actuators({ g }: { g: GroundProps }) {
               parts: p.parts,
               yaw: p.yaw,
               spin,
+              spinSpeed: Math.max(...speed) * 0.0012,
               ccw: direction,
               solid: true,
-              shake: spin >= 0 ? 0.85 : 0,
+              shake: spin >= 0 ? Math.max(...speed) * 0.07 : 0,
             }}
           />
         </div>
@@ -1070,7 +1071,9 @@ export function Actuators({ g }: { g: GroundProps }) {
                 disabled={!enabled}
                 onChange={(e) => run(i, +e.target.value)}
                 onPointerUp={() => run(i, 0)}
+                onPointerCancel={() => run(i, 0)}
               />
+              <output>{speed[i]}%</output>
               <button disabled={!enabled} onClick={() => run(i, 12)}>
                 点动 {i + 1}
               </button>

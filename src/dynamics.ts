@@ -7,9 +7,11 @@ import {
   type Controller,
   type Hardware,
   type Mode5,
+  validPlan,
+  type Point5,
   type Values,
 } from './avionics.ts'
-import { fatigue, vibrate, service, type Plane } from './airframe.ts'
+import { fatigue, vibrate, service, validPlane, type Plane } from './airframe.ts'
 import { pins } from './circuit.ts'
 import type { Space } from './fabrication.ts'
 import type { Issue } from './clearance.ts'
@@ -28,6 +30,8 @@ export type Sample = {
   spR: number
   spP: number
   spZ: number
+  spYaw: number
+  wind: number
   volts: number
   amps: number
   charge: number
@@ -57,6 +61,8 @@ export const baseline = (): Sample => ({
   spR: 0,
   spP: 0,
   spZ: 0,
+  spYaw: 0,
+  wind: 0,
   volts: 22.84,
   amps: 0,
   charge: 100,
@@ -81,6 +87,8 @@ export type FlightLog = {
   samples: Sample[]
   events: Event5[]
   params: Values
+  aircraft: Omit<Plane, 'controller'>
+  plan: Point5[]
   rig: {
     yaw: number
     vibe: number
@@ -106,6 +114,9 @@ export function validLog(l: FlightLog) {
     typeof l.result === 'string' &&
     l.result.length < 120 &&
     validValues(l.params) &&
+    validPlane(l.aircraft) &&
+    !('controller' in l.aircraft) &&
+    validPlan(l.plan) &&
     !!l.rig &&
     [l.rig.yaw, l.rig.vibe, l.rig.level, l.rig.wear, l.rig.wind].every(number) &&
     Number.isSafeInteger(l.rig.cycles) &&
@@ -190,6 +201,7 @@ export class Flight {
     this.c = c
     this.contacts = contacts
     this.s.vision = +h.visual
+    this.s.wind = wind
     this.rates = p.rig.lines.map(
       (line, i) => fatigue(line, pos, i, contacts).rate * (1 + Math.min(2, h.idle.vibration / 80)),
     )
@@ -209,6 +221,16 @@ export class Flight {
       samples: [],
       events: [],
       params: { ...c.active },
+      // Keep the takeoff build, excluding other flights, readings and personal notes.
+      aircraft: structuredClone({
+        parts: p.parts,
+        yaw: p.yaw,
+        rig: { screws: p.rig.screws, lines: p.rig.lines, notes: [] },
+        cycles: p.cycles,
+        checks: [],
+        journal: [],
+      }),
+      plan: structuredClone(c.plan),
       rig: {
         yaw: p.yaw,
         level: c.cal.level || 0,
@@ -241,6 +263,7 @@ export class Flight {
   }
   command(action: Action, height = 1.5) {
     if (this.done || action === '结束' || action === '待命') return
+    if (action === '手动' && !this.s.rc) return
     if ((action === '航线' || action === '返航') && !this.s.vision) {
       this.event('缺少位置估计，无法执行' + action, 1)
       return
@@ -317,6 +340,7 @@ export class Flight {
     s.t = ++this.step * dt
     if (this.step % 50 === 0) this.checkWear()
     if (this.done) return
+    s.wind = input.wind
     s.rc = +(input.tx && !this.badLink)
     const axes = s.rc ? mapped(this.c, input.axes) : [0, 0, 0, 0]
     ;[s.stickR, s.stickP, s.stickT, s.stickY] = axes
@@ -325,6 +349,10 @@ export class Flight {
       this.noRC += dt
       if (this.noRC >= v.COM_RC_LOSS_T && this.noRC - dt < v.COM_RC_LOSS_T) {
         this.event('RC LOSS · 触发失联保护', 2)
+        if (!this.airborne && s.z === 0) {
+          this.finish('地面失联 · 已上锁', 1)
+          return
+        }
         this.command(!s.vision || v.NAV_RCL_ACT === 3 ? '降落' : v.NAV_RCL_ACT === 2 ? '返航' : '悬停')
       }
     } else if (this.noRC) {
@@ -352,16 +380,18 @@ export class Flight {
       this.command('悬停')
     const manual = this.action === '手动',
       landing = this.action === '降落'
-    if (manual) {
-      this.goalH = clamp(this.goalH + s.stickT * v.MPC_Z_VEL_MAX_UP * dt, 0.03, 5)
-      this.heading = wrap(this.heading + s.stickY * 95 * dt)
-      if (this.c.mode === '定点') {
-        this.goalX += s.stickR * dt * 2
-        this.goalY += s.stickP * dt * 2
-      }
-    }
     const co = Math.cos(s.yaw * rad),
       si = Math.sin(s.yaw * rad)
+    if (manual) {
+      if (this.c.mode !== '自稳')
+        this.goalH = clamp(this.goalH + s.stickT * v.MPC_Z_VEL_MAX_UP * dt, 0.03, 5)
+      this.heading = wrap(this.heading + s.stickY * 95 * dt)
+      if (this.c.mode === '定点') {
+        this.goalX += (s.stickR * co + s.stickP * si) * dt * 2
+        this.goalY += (s.stickP * co - s.stickR * si) * dt * 2
+      }
+    }
+    s.spYaw = this.heading
     if (s.vision && (!manual || this.c.mode === '定点')) {
       const max = v.MPC_XY_CRUISE,
         tilt = v.MPC_TILTMAX_AIR

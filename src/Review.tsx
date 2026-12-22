@@ -19,6 +19,16 @@ const chartGroups: Record<string, Line[]> = {
     ['spP', '目标'],
     ['pitch', '实际'],
   ],
+  '航向 · °': [
+    ['spYaw', '目标'],
+    ['yaw', '实际'],
+  ],
+  位移和风速: [
+    ['x', '东 m'],
+    ['y', '北 m'],
+    ['speed', '地速 m/s'],
+    ['wind', '横风 m/s'],
+  ],
   '输出 · 0–1': [
     ['m1', 'M1'],
     ['m2', 'M2'],
@@ -264,9 +274,15 @@ export function Review({ g }: { g: GroundProps }) {
             <div className="qreplay">
               <div className="qmovie">
                 {map ? (
-                  <Track s={s} plan={[]} trail={log.samples.slice(0, index + 1)} />
+                  <Track s={s} plan={log.plan} trail={log.samples.slice(0, index + 1)} />
                 ) : (
-                  <Hangar p={g.p} data={s} view={0} running={playing} propellers={log.rig.props} />
+                  <Hangar
+                    p={log.aircraft}
+                    data={s}
+                    view={0}
+                    running={playing}
+                    propellers={log.rig.props}
+                  />
                 )}
               </div>
               <div className="qrow">
@@ -320,6 +336,10 @@ export function Review({ g }: { g: GroundProps }) {
                 <Plot key={group} log={log} group={group} index={index} pick={pick} other={ref} />
               ))}
               <Box5 title="飞行时配置">
+                <p>
+                  解锁时快照　{log.aircraft.parts.length} 件　/　{log.aircraft.rig.screws.length}{' '}
+                  颗螺钉　/　{log.aircraft.rig.lines.length} 根线　/　{log.plan.length} 个航点
+                </p>
                 <p>
                   {log.mode}　·　安装 {log.rig.yaw}°　·　水平基准 {log.rig.level}°　·　最大磨损{' '}
                   {log.rig.wear.toFixed(1)}%　·　初始横风 {log.rig.wind} m/s

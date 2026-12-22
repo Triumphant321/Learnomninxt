@@ -251,7 +251,8 @@ export function Fly({
   function send(a: Action) {
     const f = current.current
     if (!f || f.done || paused) return
-    if (!inputs.current.tx && a !== '降落') return tell('模拟遥控已中断。恢复发射机后再操作。')
+    if ((!inputs.current.tx || f.badLink) && a !== '降落')
+      return tell('模拟遥控已中断。恢复发射机后再操作。')
     f.command(a, height)
     change(f.action)
     setAxes([0, 0, 0, 0])
@@ -362,7 +363,11 @@ export function Fly({
           <code>{s.t.toFixed(1)} s</code>
         </div>
         <p>
-          {c.mode}　·　{rc ? 'RC 在线' : 'RC 已中断'}　·　余量 {s.charge.toFixed(0)}%
+          {c.mode}　·　
+          {(armed ? rc && s.rc : l.tx && h.load.rc && c.sbus && c.bound && l.battery)
+            ? 'RC 在线'
+            : 'RC 已中断'}
+          　·　余量 {s.charge.toFixed(0)}%
         </p>
         {!armed ? (
           <>

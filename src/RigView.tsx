@@ -48,6 +48,7 @@ export type Host = {
   drive?: (v: number) => void
   turning?: boolean
   spin?: number
+  spinSpeed?: number
   ccw?: boolean
   shake?: number
   tilt?: number
@@ -569,15 +570,19 @@ export function RigView(p: Props) {
     }
     canvas.addEventListener('pointerdown', down)
     canvas.addEventListener('pointerup', up)
+    let spinTime = performance.now(),
+      phase = 0
     const tick = () => {
       frame = requestAnimationFrame(tick)
       const host = latest.current.host
       const spinning = host?.spin ?? -1
       const time = performance.now()
+      if (spinning >= 0)
+        phase += Math.min(80, time - spinTime) * (host?.spinSpeed ?? 0.016) * (host?.ccw ? 1 : -1)
+      spinTime = time
       if (spinning >= 0 || host?.shake) dirty = true
       if (!dirty || !w || !h) return
-      for (let i = 0; i < 4; i++)
-        shown['motor' + i].rotation.y = i === spinning ? time * 0.016 * (host?.ccw ? 1 : -1) : 0
+      for (let i = 0; i < 4; i++) shown['motor' + i].rotation.y = i === spinning ? phase : 0
       if (host?.shake) for (const child of loom.children) child.userData.vibrate?.(time)
       dirty = false
       const state = latest.current,
