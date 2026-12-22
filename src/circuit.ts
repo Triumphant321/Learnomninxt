@@ -344,13 +344,15 @@ const near = (a: number, b: number) => Math.abs(a - b) < 0.0001
 export type Range = 'V⎓' | 'Ω' | '通断'
 export type Reading = { value: number | null; display: string; beep: boolean; explain: string }
 export const sampleVoltage = 22.84
-export function network(wires: Lead[], power: boolean, isolated = false) {
+export function network(wires: Lead[], power: boolean, isolated = false, freeSource?: 'P' | 'X') {
+  const plus = (freeSource ?? 'X') + '+',
+    minus = (freeSource ?? 'X') + '-'
   const copper = [...traces, ...wires.map((e) => branch(e.a, e.b, e.ohm ?? 0.06))]
-  const ground = neighbors(copper, 'X-'),
-    live = neighbors(copper, 'X+')
+  const ground = neighbors(copper, minus),
+    live = neighbors(copper, plus)
   const stop = (a: string, b: string) => neighbors(copper, a).has(b)
   let trip = ''
-  if (stop('V12', 'FG') || live.has('X-') || stop('B+', 'B-') || stop('FV', 'FG') || stop('OP', 'OG'))
+  if (stop('V12', 'FG') || live.has(minus) || stop('B+', 'B-') || stop('FV', 'FG') || stop('OP', 'OG'))
     trip = '检测到供电两极低阻，保护已断开。'
   else if (
     live.has('B-') ||
@@ -400,10 +402,25 @@ export function network(wires: Lead[], power: boolean, isolated = false) {
     })
   )
     trip = '同一电机的相输出被直接短接，保护已断开。'
+  if (freeSource && !trip) {
+    // In free wiring there is no assumption that a lead stays inside one loom.
+    const permitted = new Set(['P+', 'X+', 'C+', 'B+', 'BC+', 'BP', 'IP', 'E1', 'F1'])
+    if ([...live].some((k) => !permitted.has(k)) || [...ground].some((k) => permitted.has(k)))
+      trip = '主电或地线与端子功能冲突，模拟源保护。'
+    for (const [pin, allowed] of [
+      ['FV', ['FV', 'TV', 'RV']],
+      ['OP', ['OP', 'JP']],
+      ['V12', ['V12']],
+    ] as const) {
+      if ([...neighbors(copper, pin)].some((k) => !(allowed as readonly string[]).includes(k)))
+        trip = '稳压输出接到了不相容的网络，模拟源保护。'
+    }
+    if (stop('X+', 'X-') || stop('P+', 'P-')) trip = '检测到电源连接器两极短接，模拟源保护。'
+  }
   const on = power && !trip && !isolated
   const graph = copper.slice()
-  if (on) graph.push(branch('X+', 'X-', 0.04, sampleVoltage))
-  const input = solve(graph, 'X-')
+  if (on) graph.push(branch(plus, minus, 0.04, sampleVoltage))
+  const input = solve(graph, minus)
   const valid = (a: string, b: string) => (input.get(a) ?? 0) - (input.get(b) ?? sampleVoltage) > 17
   const fc = on && valid('F1', 'F0'),
     bec = on && valid('IP', 'IG')
@@ -412,7 +429,7 @@ export function network(wires: Lead[], power: boolean, isolated = false) {
   if (on) {
     graph.push(branch('RG', 'RV', 120), branch('JG', 'JP', 24))
   }
-  const volts = solve(graph, 'X-')
+  const volts = solve(graph, minus)
   function measure(com: string, red: string, mode: Range): Reading {
     const blank = (display: string, explain: string) => ({ display, value: null, beep: false, explain })
     if (!com || !red) return blank('— — —', '选黑笔接参考点，再选红笔接测点。')
