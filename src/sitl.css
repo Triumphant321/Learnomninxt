@@ -175,6 +175,16 @@
 .sixReview h3 {
   line-height: 1.55;
 }
+.sixReview .sixAlign {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.sixReview .sixAlign select {
+  width: auto;
+}
 .sixReview textarea {
   display: block;
   background: #112531;

@@ -304,8 +304,8 @@ export function ULogs({
               </div>
               {ref && (
                 <div className="qrow">
-                  <label>
-                    两次航次按{' '}
+                  <label className="sixAlign">
+                    对齐方式
                     <select
                       aria-label="对齐事件"
                       value={align}
@@ -324,8 +324,7 @@ export function ULogs({
                           {label}
                         </option>
                       ))}
-                    </select>{' '}
-                    对齐
+                    </select>
                   </label>
                   <small>
                     虚线对应对照航次 {refIdx < 0 ? '范围外' : ref.times[refIdx].toFixed(2) + ' s'}
