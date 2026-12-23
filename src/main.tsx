@@ -174,7 +174,7 @@ function App() {
     [serial, bump] = useState(0)
   const [returnToTask, setReturnToTask] = useState(false)
   const [save, setSave] = useState<RecordData>(restore),
-    [page, setPage] = useState(0),
+    [page, setPage] = useState(location.hash.startsWith('#sitl=') ? 6 : 0),
     [part, setPart] = useState('cam'),
     [tab, setTab] = useState(0),
     [query, setQuery] = useState(''),

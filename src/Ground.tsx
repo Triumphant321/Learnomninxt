@@ -43,6 +43,8 @@ import {
 import { Fly, Plan } from './Fly'
 import { Review } from './Review'
 import './ground.css'
+import { Sitl } from './Sitl'
+import { Network } from 'lucide-react'
 
 const setup = [
   ['概览', LayoutDashboard, Overview],
@@ -61,6 +63,7 @@ const views = [
   ['计划', Route],
   ['飞行', PlaneTakeoff],
   ['分析', ChartNoAxesCombined],
+  ['SITL', Network],
 ] as const
 function stages(g: GroundProps) {
   const { c, h, l } = g
@@ -242,7 +245,8 @@ export function Ground({
 }: Station & { demo: boolean; toggle: () => void; stored: boolean }) {
   const c = useMemo(() => p.controller || factory(), [p.controller])
   const h = useMemo(() => hardware(p, oriented(p.yaw)), [p.parts, p.rig, p.yaw])
-  const [screen, page] = useState('概览'),
+  const [screen, page] = useState(location.hash.startsWith('#sitl=') ? 'SITL' : '概览'),
+    [running, run] = useState(false),
     [notice, say] = useState(''),
     [armed, arm] = useState(false)
   const [l, connect] = useState<Links>({
@@ -277,9 +281,11 @@ export function Ground({
     say('')
   }
   function go(n: string) {
+    if (running) return say('先停止 PX4 并保存日志。')
     if (armed) return say('请先降落或结束仿真。')
     if (n === '装配工位' || n === '整机工坊')
       return to(n === '装配工位' ? 1 : 5, n === '整机工坊' ? 'meter' : '')
+    if (n === '台架') return to(2)
     if (n === '设置') n = '概览'
     if (setup.some((s) => s[0] === n) && n !== '飞行检查' && l.props.some(Boolean)) {
       connect({ ...l, battery: false, props: [0, 0, 0, 0] })
@@ -321,13 +327,13 @@ export function Ground({
         <button
           className="qbrand"
           disabled={armed}
-          onClick={() => to(2)}
+          onClick={() => go('台架')}
           aria-label="返回无桨台架"
           title="返回无桨台架"
         >
           <ArrowLeft />
           <div>
-            StereoLab <small>QGC 5 · SIM</small>
+            StereoLab <small>{screen === 'SITL' ? 'PX4 · SITL' : 'QGC 5 · SIM'}</small>
           </div>
         </button>
         <div className="qviews">
@@ -343,63 +349,71 @@ export function Ground({
             </button>
           ))}
         </div>
-        <button
-          className={'qready ' + (ready ? 'yes' : '')}
-          disabled={armed}
-          onClick={() => go('飞行检查')}
-        >
-          <ShieldCheck />
-          {armed ? '已解锁' : ready ? '准备就绪' : '未就绪'}
-        </button>
-        <div className="qdevices">
-          {armed ? (
-            <span>遥测已接入飞行仪表</span>
-          ) : (
-            <>
-              <button
-                aria-label="USB 开关"
-                title="模拟 USB"
-                className={l.usb ? 'on' : ''}
-                disabled={armed}
-                onClick={() => wire({ usb: !l.usb })}
-              >
-                <Usb />
-                USB {l.usb ? '开' : '关'}
-              </button>
-              <button
-                aria-label="电池开关"
-                title="模拟电池"
-                className={l.battery ? 'on' : ''}
-                disabled={armed}
-                onClick={() => wire({ battery: !l.battery })}
-              >
-                <BatteryCharging />
-                {l.battery ? h.idle.bus : '电池关'}
-              </button>
-              <button
-                aria-label="遥控开关"
-                title="模拟发射机"
-                className={l.tx ? 'on' : ''}
-                disabled={armed}
-                onClick={() => wire({ tx: !l.tx })}
-              >
-                <Radio />
-                RC {l.tx ? '开' : '关'}
-              </button>
-            </>
-          )}
-        </div>
+        {screen === 'SITL' ? (
+          <span className="sixBadge">PX4 1.18　/　QGC 5.1.5</span>
+        ) : (
+          <>
+            <button
+              className={'qready ' + (ready ? 'yes' : '')}
+              disabled={armed}
+              onClick={() => go('飞行检查')}
+            >
+              <ShieldCheck />
+              {armed ? '已解锁' : ready ? '准备就绪' : '未就绪'}
+            </button>
+            <div className="qdevices">
+              {armed ? (
+                <span>遥测已接入飞行仪表</span>
+              ) : (
+                <>
+                  <button
+                    aria-label="USB 开关"
+                    title="模拟 USB"
+                    className={l.usb ? 'on' : ''}
+                    disabled={armed}
+                    onClick={() => wire({ usb: !l.usb })}
+                  >
+                    <Usb />
+                    USB {l.usb ? '开' : '关'}
+                  </button>
+                  <button
+                    aria-label="电池开关"
+                    title="模拟电池"
+                    className={l.battery ? 'on' : ''}
+                    disabled={armed}
+                    onClick={() => wire({ battery: !l.battery })}
+                  >
+                    <BatteryCharging />
+                    {l.battery ? h.idle.bus : '电池关'}
+                  </button>
+                  <button
+                    aria-label="遥控开关"
+                    title="模拟发射机"
+                    className={l.tx ? 'on' : ''}
+                    disabled={armed}
+                    onClick={() => wire({ tx: !l.tx })}
+                  >
+                    <Radio />
+                    RC {l.tx ? '开' : '关'}
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        )}
       </div>
       <div className="qsub">
         <b>{demo ? '独立样机' : '我的飞机'}</b>
         <span>
-          {connected
-            ? '● PX4 1.16 SIM · ' + (l.usb ? 'USB' : '虚拟遥测')
-            : l.usb
-              ? '● Bootloader'
-              : '○ 未连接'}
+          {screen === 'SITL'
+            ? '本地仿真专用'
+            : connected
+              ? '● PX4 1.16 SIM · ' + (l.usb ? 'USB' : '虚拟遥测')
+              : l.usb
+                ? '● Bootloader'
+                : '○ 未连接'}
         </span>
-        <button disabled={armed} onClick={toggle}>
+        <button disabled={armed || running} onClick={toggle}>
           {demo ? '返回我的飞机' : '体验独立样机'}
         </button>
         <button disabled={armed} onClick={() => go('装配工位')}>
@@ -408,9 +422,11 @@ export function Ground({
         <button disabled={armed} onClick={() => go('整机工坊')}>
           整机工坊
         </button>
-        <span>{stored ? '本地自动保存' : '保存失败，请导出'}　·　离线模拟，不连接实机</span>
+        <span>{stored ? '本地自动保存' : '保存失败，请导出'}　·　不连接实机</span>
       </div>
-      {entry ? (
+      {screen === 'SITL' ? (
+        <Sitl g={g} demo={demo} running={running} run={run} toggle={toggle} />
+      ) : entry ? (
         <div className="qsetup">
           <div className="qside">
             <h3>飞行器设置</h3>
